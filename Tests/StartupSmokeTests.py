@@ -8,7 +8,9 @@ Usage:
 Needs a display (CI wraps it in xvfb-run). Smoke tests use a fixed timestep
 and a fixed random seed, so two builds render the same frames: --compare
 checks that a second build (e.g. the OpenGL ES 3 one) draws each level like
-the first.
+the first. Build both with the same compiler and build type: the game's
+simulation is deterministic for one binary, but different optimization levels
+round floating-point math differently and the levels drift apart.
 """
 
 from __future__ import annotations

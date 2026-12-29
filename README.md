@@ -4,13 +4,30 @@
 
 This is a port of Pangea Software’s 2004 game **Nanosaur II** to modern operating systems.
 
-**Download the game for macOS, Windows and Linux here:** https://github.com/jorio/Nanosaur2/releases
+**Download current builds from this fork (macOS, Windows, Linux, Android, iOS, tvOS):** https://github.com/jm2/Nanosaur2/releases
 
 Nanosaur II: Hatchling is a continuation of the original [Nanosaur](https://github.com/jorio/Nanosaur) storyline, only this time you get to fly a pterodactyl who’s loaded with hi-tech weaponry. In addition to the three level adventure mode where you blast enemy dinos and save eggs, there are also six two-player levels including racing, capture-the-flag, and battle.
 
 This is a port of the original Mac version of the game to modern operating systems, made under permission from Pangea Software, Inc.
 
 ![Nanosaur 2 Screenshot](screenshot.webp)
+
+## About this fork
+
+This repository builds on [Iliyas Jorio’s modern source port](https://github.com/jorio/Nanosaur2). On top of the desktop versions, this fork maintains:
+
+- **Android, iOS and tvOS builds**, from the same source and the same pinned SDL3 as the desktop versions.
+- **Touch controls** for phones, tablets and desktop touchscreens. They appear when you touch the screen and step aside when you pick up a keyboard, mouse or gamepad. Tap through menus; fly with an on-screen stick plus Fire, Jetpack, Next Weapon and Drop buttons. Adjust them in **Settings > Controls > Touch Controls**.
+- **A modern renderer:** the game's original fixed-function OpenGL drawing now runs on OpenGL 3.3 core, OpenGL ES 3.0, and ANGLE (Metal) on iOS.
+
+The iOS and tvOS downloads are unsigned: re-sign them (e.g. with AltStore or Sideloadly) to install them on a device.
+
+### System requirements
+
+- **Windows / Linux:** a GPU and driver with OpenGL 3.3 core profile
+- **macOS:** 10.13 or later
+- **Android:** 7.0 or later, with OpenGL ES 3.0
+- **iOS / tvOS:** 13.0 or later
 
 ## Documentation
 
@@ -25,6 +42,7 @@ This is a port of the original Mac version of the game to modern operating syste
 - [BUILD](BUILD.md) - How to build the game from source
 - [CHANGELOG](CHANGELOG.md) - Nanosaur 2 version history
 - [LICENSE](LICENSE.md) (CC-BY-NC-SA 4.0)
+- [THIRD-PARTY LICENSES](THIRD-PARTY-LICENSES.md) - Notices for bundled libraries and data
 - [SECRETS](SECRETS.md) - Cheat codes, etc.
 
 ## Legal info
