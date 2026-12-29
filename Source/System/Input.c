@@ -363,9 +363,58 @@ static bool IsSmokeTouchTapHeld(const SmokeTouchTap* tap)
 	return gSmokeInputFrame >= tap->frame && gSmokeInputFrame < tap->frame + tap->holdFrames;
 }
 
+// Where a named control sits in the current layout, in normalized window coordinates
+// (the layout is centered on the screen: see NormToLogical in TouchControls.c).
+static bool ResolveSmokeTouchTarget(const char* name, float* x, float* y)
+{
+	if (!gTouchLayoutValid || gTouchLayout.logicalWidth <= 0 || gTouchLayout.logicalHeight <= 0)
+		return false;
+
+	if (SDL_strcmp(name, "stick") == 0)
+	{
+		if (!gTouchLayout.stick.enabled)
+			return false;
+		*x = 0.5f + (gTouchLayout.stick.restX + gTouchLayout.stick.inputTravel) / gTouchLayout.logicalWidth;
+		*y = 0.5f + gTouchLayout.stick.restY / gTouchLayout.logicalHeight;
+		return true;
+	}
+
+	static const struct { const char* name; TouchControlId control; } kControls[] =
+	{
+		{"back", kTouchControl_Back},
+		{"fire", kTouchControl_Fire},
+		{"jetpack", kTouchControl_Jetpack},
+		{"drop", kTouchControl_Drop},
+		{"next", kTouchControl_NextWeapon},
+		{"camera", kTouchControl_Camera},
+		{"pause", kTouchControl_Pause},
+	};
+
+	for (size_t i = 0; i < SDL_arraysize(kControls); i++)
+	{
+		if (SDL_strcmp(name, kControls[i].name) != 0)
+			continue;
+		for (int b = 0; b < gTouchLayout.numButtons; b++)
+		{
+			if (gTouchLayout.buttons[b].control == kControls[i].control)
+			{
+				*x = 0.5f + gTouchLayout.buttons[b].cx / gTouchLayout.logicalWidth;
+				*y = 0.5f + gTouchLayout.buttons[b].cy / gTouchLayout.logicalHeight;
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 static void InjectSmokeTouchTaps(void)
 {
 	if (gCommandLine.numSmokeTouchTaps == 0)
+		return;
+
+	// With --level, count from the first frame of flight: how long the level
+	// intro takes in frames depends on the machine.
+	if (gCommandLine.bootToLevel && !gIsInGame)
 		return;
 
 	int inputFrame = ++gSmokeInputFrame;
@@ -378,12 +427,21 @@ static void InjectSmokeTouchTaps(void)
 
 		if (tap->frame == inputFrame)
 		{
-			SDL_Log("Smoke touch tap at input frame %d: %.3f, %.3f (%s context, overlay %s)", inputFrame, tap->x, tap->y,
+			float x = tap->x;
+			float y = tap->y;
+			if (tap->target[0] && !ResolveSmokeTouchTarget(tap->target, &x, &y))
+			{
+				// Fail loudly: a scripted tap that silently misses would make the test meaningless.
+				DoFatalAlert("Smoke touch tap at input frame %d: no '%s' control on screen", inputFrame, tap->target);
+			}
+
+			SDL_Log("Smoke touch tap at input frame %d: %s%s%.3f, %.3f (%s context, overlay %s)", inputFrame,
+				   tap->target, tap->target[0] ? " at " : "", x, y,
 				   gTouchLayoutValid && gTouchLayout.context == kTouchContext_Flight ? "flight" : "menu",
 				   gTouchState.visible ? "visible" : "hidden");
 			TouchControls_HandleFingerDown(&gTouchState, &cfg, gTouchLayoutValid ? &gTouchLayout : NULL,
 										   kSmokeTouchID, SDL_TOUCH_DEVICE_DIRECT, "smoke test",
-										   fingerID, tap->x, tap->y);
+										   fingerID, x, y);
 			gUserPrefersGamepad = false;
 		}
 		else if (tap->frame + tap->holdFrames == inputFrame)

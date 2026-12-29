@@ -53,6 +53,7 @@ typedef struct
 	int			holdFrames;				// input frames until it lifts
 	float		x;						// normalized window coordinates
 	float		y;
+	char		target[12];				// if set, a control to tap instead (see --smoke-touch-tap)
 } SmokeTouchTap;
 
 typedef struct

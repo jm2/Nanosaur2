@@ -146,21 +146,41 @@ static void ParseCommandLine(int argc, char** argv)
 		}
 		else if (argument == "--smoke-touch-tap")
 		{
-			// FRAME:X:Y[:HOLD], with X and Y in 0..1 (fractions of the window size)
-			// and HOLD the number of frames the finger stays down (default 2)
+			// FRAME:X:Y[:HOLD], with X and Y in 0..1 (fractions of the window size),
+			// or FRAME:CONTROL[:HOLD] to tap the center of an on-screen control as laid
+			// out at that moment (back, fire, jetpack, drop, next, camera, pause, or
+			// stick: a full push right on the fixed stick). HOLD is the number of frames
+			// the finger stays down (default 2). With --level, FRAME counts from the
+			// first frame of flight.
 			if (i + 1 >= argc)
-				throw std::invalid_argument("--smoke-touch-tap requires FRAME:X:Y[:HOLD]");
+				throw std::invalid_argument("--smoke-touch-tap requires FRAME:X:Y[:HOLD] or FRAME:CONTROL[:HOLD]");
 			if (gCommandLine.numSmokeTouchTaps >= MAX_SMOKE_TOUCH_TAPS)
 				throw std::invalid_argument("too many --smoke-touch-tap options");
 
+			static const char* const kControls[] = {"back", "fire", "jetpack", "drop", "next", "camera", "pause", "stick"};
 			SmokeTouchTap tap = {0};
 			tap.holdFrames = 2;
 			char trailing = 0;
-			int fields = SDL_sscanf(argv[++i], "%d:%f:%f:%d%c", &tap.frame, &tap.x, &tap.y, &tap.holdFrames, &trailing);
-			if ((fields != 3 && fields != 4)
-				|| tap.frame < 1 || tap.holdFrames < 1 || tap.x < 0 || tap.x > 1 || tap.y < 0 || tap.y > 1)
+			char name[sizeof(tap.target)] = {0};
+			const char* value = argv[++i];
+			bool valid;
+			int fields = SDL_sscanf(value, "%d:%11[a-z]:%d%c", &tap.frame, name, &tap.holdFrames, &trailing);
+			if (fields == 2 || fields == 3)
 			{
-				throw std::invalid_argument(std::string("Invalid --smoke-touch-tap value '") + argv[i] + "' (expected FRAME:X:Y[:HOLD])");
+				valid = false;
+				for (const char* control : kControls)
+					valid |= SDL_strcmp(name, control) == 0;
+				SDL_strlcpy(tap.target, name, sizeof(tap.target));
+			}
+			else
+			{
+				tap.holdFrames = 2;
+				fields = SDL_sscanf(value, "%d:%f:%f:%d%c", &tap.frame, &tap.x, &tap.y, &tap.holdFrames, &trailing);
+				valid = (fields == 3 || fields == 4) && tap.x >= 0 && tap.x <= 1 && tap.y >= 0 && tap.y <= 1;
+			}
+			if (!valid || tap.frame < 1 || tap.holdFrames < 1)
+			{
+				throw std::invalid_argument(std::string("Invalid --smoke-touch-tap value '") + value + "' (expected FRAME:X:Y[:HOLD] or FRAME:CONTROL[:HOLD])");
 			}
 			gCommandLine.smokeTouchTaps[gCommandLine.numSmokeTouchTaps++] = tap;
 		}
