@@ -1,6 +1,7 @@
 build*/
 cmake-build-*/
 cache/
+__pycache__/
 extern/SDL2-*
 extern/SDL2.framework
 dist/
@@ -13,3 +14,9 @@ dist/
 
 # Generated into the build tree by CMake
 Source/Headers/version.h
+
+# Android packaging inputs staged by build_android.sh / build_android.ps1
+AndroidBuild/.gradle
+AndroidBuild/local.properties
+AndroidBuild/app/src/main/assets
+AndroidBuild/app/src/main/jniLibs

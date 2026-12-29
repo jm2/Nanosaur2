@@ -8,7 +8,7 @@ if(WIN32)
 endif()
 # Both repository wrappers configure with Ninja, including when switching shells.
 set(identity "${toolchain}\n${revision_digest}\nNinja\n")
-set(stamp "${BUILD_DIR}/cmr-ndk.stamp")
+set(stamp "${BUILD_DIR}/n2-ndk.stamp")
 
 if(MODE STREQUAL "RECORD")
     file(WRITE "${stamp}" "${identity}")

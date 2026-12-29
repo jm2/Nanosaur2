@@ -756,7 +756,9 @@ if(BUILD_TESTING AND NOT ANDROID AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NO
 					$<TARGET_RUNTIME_DLLS:${target}> $<TARGET_FILE_DIR:${target}>
 				COMMAND_EXPAND_LISTS)
 		endif()
-		add_test(NAME ${test_name} COMMAND ${target})
+		if(test_name)	# empty: another test drives the executable
+			add_test(NAME ${test_name} COMMAND ${target})
+		endif()
 	endfunction()
 
 	n2_add_unit_test(Nanosaur2FFPMathTests ffp_math Tests/FFPMathTests.c Source/3D/OGL_FFPMath.c)
@@ -764,7 +766,8 @@ if(BUILD_TESTING AND NOT ANDROID AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NO
 	n2_add_unit_test(Nanosaur2TouchControlsTests touch_controls Tests/TouchControlsTests.c Source/System/TouchControls.c)
 
 	find_package(Python3 REQUIRED COMPONENTS Interpreter)
-	n2_add_unit_test(Nanosaur2AssetExtractionTests asset_extraction_unit Tests/AssetExtractionTests.cpp Source/System/AssetExtract.cpp)
+	# Needs a fresh scratch directory: android_assets_and_wrappers runs it.
+	n2_add_unit_test(Nanosaur2AssetExtractionTests "" Tests/AssetExtractionTests.cpp Source/System/AssetExtract.cpp)
 	add_test(NAME android_assets_and_wrappers COMMAND ${Python3_EXECUTABLE}
 		${CMAKE_SOURCE_DIR}/Tests/AndroidBuildTests.py ${CMAKE_SOURCE_DIR}
 		$<TARGET_FILE:Nanosaur2AssetExtractionTests> ${CMAKE_COMMAND})
