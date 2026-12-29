@@ -12,6 +12,10 @@
 
 #include <SDL3/SDL_time.h>
 #include "game.h"
+
+#if defined(N2_USE_TVOS_STORAGE)
+#include "TVOSStorage.h"
+#endif
 #include "stb_image.h"
 
 /****************************/
@@ -1321,6 +1325,17 @@ Ptr			payloadCopy = NULL;
 
 	GAME_ASSERT(magicLength < (long) sizeof(fileMagic));
 
+#if defined(N2_USE_TVOS_STORAGE)
+	// tvOS: the only writable directory is purgeable, so user data lives in NSUserDefaults.
+	switch (TVOS_LoadUserData(filename, magic, magicLength, payloadPtr, payloadLength))
+	{
+		case kTVOSStorage_OK:			return noErr;
+		case kTVOSStorage_NotFound:		return fnfErr;
+		case kTVOSStorage_Corrupt:		return badFileFormat;
+		default:						return ioErr;
+	}
+#endif
+
 				/* INIT PREFS FOLDER FSSPEC FIRST */
 
 	InitPrefsFolder(false);
@@ -1397,6 +1412,14 @@ OSErr				iErr;
 short				refNum;
 long				count;
 
+#if defined(N2_USE_TVOS_STORAGE)
+	{
+		long magicLength = (long) SDL_strlen(magic) + 1;		// including null-terminator, like the file path
+		return TVOS_SaveUserData(filename, magic, magicLength, payloadPtr, payloadLength) == kTVOSStorage_OK
+			? noErr : ioErr;
+	}
+#endif
+
 	InitPrefsFolder(true);
 
 				/* CREATE BLANK FILE */
@@ -1445,6 +1468,15 @@ OSErr DeleteUserDataFile(const char* filename)
 {
 	FSSpec file;
 	OSErr iErr;
+
+#if defined(N2_USE_TVOS_STORAGE)
+	switch (TVOS_DeleteUserData(filename))
+	{
+		case kTVOSStorage_OK:			return noErr;
+		case kTVOSStorage_NotFound:		return fnfErr;
+		default:						return ioErr;
+	}
+#endif
 
 	InitPrefsFolder(true);
 	iErr = MakeFSSpecForUserDataFile(filename, &file);

@@ -43,6 +43,20 @@ enum
 
 
 
+		/* COMMAND LINE */
+
+typedef struct
+{
+	int			bootToLevel;			// 1-based adventure level to boot straight into (0 = normal boot)
+	int			smokeTestFrames;		// quit after this many frames (in-level frames with --level, else any screen; 0 = run normally)
+	char		smokeScreenshotPath[512];	// save the last smoke-test frame here (BMP)
+	Boolean		smokeTouchPreview;		// force the touch overlay on for screenshots
+	int			vsyncOverride;			// -2 = use prefs, else 0/1
+} CommandLineOptions;
+
+extern CommandLineOptions gCommandLine;
+
+
 //=================================================
 
 

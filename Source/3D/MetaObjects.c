@@ -864,6 +864,8 @@ go_here:
 	if (data->numTriangles)
 	{
 		GAME_ASSERT(data->triangles);
+		if (data->gpuStatic)
+			FFP_SetStaticArrayKey(data, data->gpuVersion);		// immutable mesh: let the renderer keep it in GPU buffers
 		glDrawElements(GL_TRIANGLES,data->numTriangles*3,GL_UNSIGNED_INT,&data->triangles[0]);
 		OGL_CheckError();
 	}
@@ -1364,6 +1366,11 @@ int		i,n;
 short	varType = data->VARtype;
 Boolean	usingVAR = (varType != -1);					// were these arrays stored in VAR memory?
 
+			/* DROP ANY GPU COPY OF THIS MESH (ITS ADDRESS MAY BE REUSED BY A NEW MESH) */
+
+	FFP_ReleaseStaticArrays(data);
+	data->gpuStatic = false;
+
 			/* DEREFERENCE ANY MATERIALS */
 
 	n = data->numMaterials;
@@ -1479,6 +1486,9 @@ Boolean		usingVAR = (varType != -1);
 			/***********************************/
 
 	outData->VARtype = varType;											// set new data's VAR type
+
+	outData->gpuStatic = false;											// copies are made to be modified (e.g. skinned skeleton meshes)
+	outData->gpuVersion = 0;
 
 	outData->numMaterials = n = inData->numMaterials;
 
@@ -1887,6 +1897,13 @@ MOVertexArrayObject	*vObj;
 	numPoints = data->numPoints;					// get # points
 
 			/* OFFSET THE UV'S */
+
+	if (data->gpuStatic)
+	{
+		// Scrolling meshes rewrite their UVs every frame: stream them instead of re-uploading a cached copy
+		FFP_ReleaseStaticArrays(data);
+		data->gpuStatic = false;
+	}
 
 	for (int i = 0; i < numPoints; i++)
 	{

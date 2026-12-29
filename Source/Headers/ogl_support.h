@@ -284,6 +284,14 @@ enum
 
 void OGL_Boot(void);
 void OGL_Shutdown(void);
+bool OGL_IsContextReady(void);
+bool OGL_MakeContextCurrent(void);
+void OGL_SwapWindow(void);
+void OGL_SetSwapInterval(int interval);
+void OGL_OnAppWillEnterBackground(void);
+void OGL_OnAppDidEnterForeground(void);
+bool OGL_IsAppInBackground(void);
+void OGL_RequestScreenshot(const char* path);
 void OGL_NewViewDef(OGLSetupInputType *viewDef);
 void OGL_SetupGameView(OGLSetupInputType *setupDefPtr);
 void OGL_DisposeGameView(void);

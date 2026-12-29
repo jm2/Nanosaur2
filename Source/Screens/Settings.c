@@ -94,7 +94,7 @@ static void MoveTemporaryGamepadMenuText(ObjNode* theNode)
 
 static void OnChangeVSync(void)
 {
-	SDL_GL_SetSwapInterval(gGamePrefs.vsync);
+	OGL_SetSwapInterval(gGamePrefs.vsync);
 }
 
 static int ShouldDisplayMonitorCycler(const MenuItem* mi)

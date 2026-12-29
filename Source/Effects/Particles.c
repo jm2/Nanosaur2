@@ -194,7 +194,7 @@ short NewParticleGroup(NewParticleGroupDefType *def)
 {
 short					p,i,j,k,b;
 OGLTextureCoord			*uv;
-MOVertexArrayData 		vertexArrayData;
+MOVertexArrayData 		vertexArrayData = {0};
 MOTriangleIndecies		*t;
 
 

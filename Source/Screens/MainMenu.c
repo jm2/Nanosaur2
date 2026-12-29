@@ -336,7 +336,7 @@ static void ProcessMenuOutcome(int outcome)
 			gPlayNow = true;
 			gPlayingFromSavedGame = false;
 			gLevelNum = LEVEL_NUM_ADVENTURE3;
-			SDL_GL_SetSwapInterval(0);						// no vsync for time demo
+			OGL_SetSwapInterval(0);						// no vsync for time demo
 			break;
 
 		case	'adve':										// SINGLE-PLAYER ADVENTURE CAMPAIGN

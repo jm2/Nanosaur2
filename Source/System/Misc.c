@@ -55,7 +55,8 @@ void DoAlert(const char* format, ...)
 	va_end(args);
 
 	SDL_Log("Nanosaur 2 Alert: %s\n", message);
-	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nanosaur 2", message, /*gSDLWindow*/NULL);
+	if (!gCommandLine.smokeTestFrames)
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nanosaur 2", message, /*gSDLWindow*/NULL);
 
 	Exit2D();
 }
@@ -74,6 +75,13 @@ void DoFatalAlert(const char* format, ...)
 	va_end(args);
 
 	SDL_Log("Nanosaur 2 Fatal Alert: %s\n", message);
+
+	if (gCommandLine.smokeTestFrames)				// unattended smoke test: fail fast, never block on a dialog
+	{
+		SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Smoke test failed: %s", message);
+		exit(1);
+	}
+
 	SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Nanosaur 2", message, /*gSDLWindow*/NULL);
 
 	Exit2D();
@@ -360,6 +368,10 @@ wait:
 	if (gTimeDemo)
 	{
 		fps = 40;
+	}
+	else if (gCommandLine.smokeTestFrames)		// smoke tests use a fixed timestep so runs are reproducible
+	{
+		fps = 60;
 	}
 	else
 	{

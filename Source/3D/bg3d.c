@@ -675,7 +675,7 @@ MetaObjectPtr		newObj;
 
 static MetaObjectPtr ReadVertexElementsGeometry(BG3DGeometryHeader *header)
 {
-MOVertexArrayData vertexArrayData;
+MOVertexArrayData vertexArrayData = {0};
 int		i;
 
 			/* SETUP DATA */
@@ -694,6 +694,9 @@ int		i;
 //	vertexArrayData.colorsByte 		= nil;
 	vertexArrayData.colorsFloat		= nil;
 	vertexArrayData.triangles		= nil;
+
+	vertexArrayData.gpuStatic		= true;							// model geometry never changes once loaded
+	vertexArrayData.gpuVersion		= 0;
 
 	vertexArrayData.bBox.isEmpty 	= true;							// no bounding box assigned yet
 	vertexArrayData.bBox.min.x =

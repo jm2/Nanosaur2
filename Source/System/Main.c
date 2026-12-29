@@ -119,6 +119,9 @@ void ToolBoxInit(void)
 	InitDefaultPrefs();
 	LoadPrefs();
 
+	if (gCommandLine.vsyncOverride != -2)
+		gGamePrefs.vsync = gCommandLine.vsyncOverride;
+
 	SetFullscreenMode(true);
 
 
@@ -576,7 +579,24 @@ float	fps;
 
 		MoveEverything();
 		DoPlayerTerrainUpdate();
+
+		if (gCommandLine.smokeTestFrames && gGameFrameNum + 1 >= gCommandLine.smokeTestFrames
+			&& gCommandLine.smokeScreenshotPath[0])
+		{
+			OGL_RequestScreenshot(gCommandLine.smokeScreenshotPath);	// capture the smoke test's last frame
+		}
+
 		OGL_DrawScene(DrawLevelCallback);
+
+		if (gCommandLine.smokeTestFrames && gGameFrameNum + 1 >= gCommandLine.smokeTestFrames)
+		{
+			FFPFrameStats stats;
+			FFP_GetFrameStats(&stats);
+			SDL_Log("Smoke test passed: rendered %d frames of level %d (last frame: %u draws, %u from GPU cache, %u bytes streamed, %u programs)",
+					(int) gGameFrameNum + 1, gLevelNum + 1,
+					stats.drawCalls, stats.cachedDraws, stats.streamedBytes, stats.programsCompiled);
+			CleanQuit();
+		}
 
 
 			/*************************/
@@ -1010,7 +1030,8 @@ unsigned long	someLong;
 	SDL_HideCursor();
 #endif
 
-	DoWarmUpScreen();
+	if (!gCommandLine.bootToLevel)
+		DoWarmUpScreen();
 
 
 
@@ -1031,7 +1052,7 @@ unsigned long	someLong;
 	InitObjectManager();
 
 	GetDateTime ((unsigned long *)(&someLong));		// init random seed
-	SetMyRandomSeed((uint32_t) someLong);
+	SetMyRandomSeed(gCommandLine.smokeTestFrames ? 0 : (uint32_t) someLong);	// smoke tests are reproducible
 
 
 			/* PRELOAD SPRITES FOR ENTIRE GAME */
@@ -1042,10 +1063,26 @@ unsigned long	someLong;
 #if !SKIPFLUFF
 		/* SHOW TITLES */
 
-	DoLegalScreen();
+	if (!gCommandLine.bootToLevel)
+	{
+		DoLegalScreen();
 
-	DoIntroStoryScreen();
+		DoIntroStoryScreen();
+	}
 #endif
+
+		/* BOOT STRAIGHT INTO A LEVEL (COMMAND LINE / SMOKE TESTS) */
+
+	if (gCommandLine.bootToLevel)
+	{
+		gVSMode = VS_MODE_NONE;
+		gNumPlayers = 1;
+		gLevelNum = gCommandLine.bootToLevel - 1;
+		gSkipLevelIntro = true;
+		gPlayingFromSavedGame = false;
+		PlayGame_Adventure();
+		CleanQuit();
+	}
 
 
 		/*************/

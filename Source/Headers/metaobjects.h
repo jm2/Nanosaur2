@@ -137,6 +137,9 @@ typedef struct
 
 	int					pointCapacity;						// size of point buffer. If 0, assume it's no larger than numPoints.
 	int					triangleCapacity;					// size of triangle buffer. If 0, assume it's no larger than numTriangles.
+
+	Boolean				gpuStatic;							// immutable (BG3D) mesh: the renderer may cache it in GPU buffers
+	uint32_t			gpuVersion;							// bump after editing a static mesh's arrays in place
 }MOVertexArrayData;
 
 typedef struct
