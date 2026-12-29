@@ -118,6 +118,7 @@ void LayoutCurrentMenuAgain(bool animate);
 int GetCurrentMenu(void);
 int GetCurrentMenuItemID(void);
 bool IsMenuMouseControlled(void);
+bool IsMenuBackAvailable(void);
 ObjNode* GetCurrentMenuItemObject(void);
 float GetMenuIdleTime(void);
 void KillMenu(int returnCode);

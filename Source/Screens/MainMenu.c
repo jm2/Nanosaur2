@@ -445,7 +445,7 @@ static void MoveMouseCursorObject(ObjNode *theNode)
 	UpdateObjectTransforms(theNode);
 
 	//Boolean visible = !gUserPrefersGamepad;
-	Boolean visible = !gUserPrefersGamepad && IsMenuMouseControlled();
+	Boolean visible = !gUserPrefersGamepad && IsMenuMouseControlled() && !IsTouchControlsVisible();	// no cursor under a finger
 
 	if (visible)
 	{

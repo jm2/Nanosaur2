@@ -21,6 +21,7 @@
 #include "ogl_gl.h"
 #include <math.h>
 #include <stdlib.h>
+#include <stddef.h>
 
 #include "version.h"
 #include "globals.h"
@@ -45,6 +46,7 @@
 #include "effects.h"
 #include "camera.h"
 #include 	"input.h"
+#include	"touch_controls.h"
 #include "skeleton.h"
 #include "file.h"
 #include "fences.h"
@@ -76,6 +78,7 @@ extern	Boolean					gPlayNow;
 extern	Boolean					gPlayerIsDead[MAX_PLAYERS];
 extern	Boolean					gPlayingFromSavedGame;
 extern	Boolean					gSkipLevelIntro;
+extern	Boolean					gIsInGame;
 extern	Boolean					gSongPlayingFlag;
 extern	Boolean					gTimeDemo;
 extern	Boolean					gUserPrefersGamepad;

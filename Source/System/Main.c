@@ -63,6 +63,7 @@ Boolean				gGameOver 				= false;
 Boolean				gLevelCompleted 		= false;
 float				gLevelCompletedCoolDownTimer = 0;
 Boolean				gSkipLevelIntro			= false;
+Boolean				gIsInGame				= false;		// flying a level (drives the touch controls' context)
 
 short				gLevelNum;
 short				gVSMode = VS_MODE_NONE;						// nano vs. nano mode
@@ -166,6 +167,11 @@ void InitDefaultPrefs(void)
 	gGamePrefs.sfxVolumePercent		= 70;
 
 	gGamePrefs.rumbleIntensity		= 100;
+
+	gGamePrefs.touchOverlayMode		= kTouchOverlayMode_Auto;
+	gGamePrefs.touchStickLayout		= kTouchStick_Fixed;
+	gGamePrefs.touchOpacity			= kTouchOpacity_Medium;
+	gGamePrefs.touchScale			= TouchControls_GetDefaultScale();
 
 	_Static_assert(sizeof(gGamePrefs.bindings) == sizeof(kDefaultInputBindings), "input binding size mismatch: prefs vs defaults");
 	SDL_memcpy(&gGamePrefs.bindings, &kDefaultInputBindings, sizeof(kDefaultInputBindings));
@@ -549,6 +555,9 @@ float	fps;
 
 
 	GrabMouse(true);
+	gIsInGame = true;
+
+	int smokeFrames = 0;
 
 
 		/******************/
@@ -561,6 +570,10 @@ float	fps;
 
 		DoSDLMaintenance();
 
+		// Smoke tests count every rendered frame, paused ones included
+		bool smokeLastFrame = gCommandLine.smokeTestFrames && smokeFrames + 1 >= gCommandLine.smokeTestFrames;
+		if (smokeLastFrame && gCommandLine.smokeScreenshotPath[0])
+			OGL_RequestScreenshot(gCommandLine.smokeScreenshotPath);	// capture the smoke test's last frame
 
 		if (gGamePaused)
 		{
@@ -568,35 +581,32 @@ float	fps;
 			CalcFramesPerSecond();
 			DoPlayerTerrainUpdate();
 			OGL_DrawScene(DrawLevelCallback);
-			continue;
 		}
-
-
-		for (int i = 0; i < gNumPlayers; i++)
-			UpdatePlayerSteering(i);
-
-				/* MOVE OBJECTS & UPDATE TERRAIN & DRAW */
-
-		MoveEverything();
-		DoPlayerTerrainUpdate();
-
-		if (gCommandLine.smokeTestFrames && gGameFrameNum + 1 >= gCommandLine.smokeTestFrames
-			&& gCommandLine.smokeScreenshotPath[0])
+		else
 		{
-			OGL_RequestScreenshot(gCommandLine.smokeScreenshotPath);	// capture the smoke test's last frame
+			for (int i = 0; i < gNumPlayers; i++)
+				UpdatePlayerSteering(i);
+
+					/* MOVE OBJECTS & UPDATE TERRAIN & DRAW */
+
+			MoveEverything();
+			DoPlayerTerrainUpdate();
+
+			OGL_DrawScene(DrawLevelCallback);
 		}
 
-		OGL_DrawScene(DrawLevelCallback);
-
-		if (gCommandLine.smokeTestFrames && gGameFrameNum + 1 >= gCommandLine.smokeTestFrames)
+		if (gCommandLine.smokeTestFrames && ++smokeFrames >= gCommandLine.smokeTestFrames)
 		{
 			FFPFrameStats stats;
 			FFP_GetFrameStats(&stats);
-			SDL_Log("Smoke test passed: rendered %d frames of level %d (last frame: %u draws, %u from GPU cache, %u bytes streamed, %u programs)",
-					(int) gGameFrameNum + 1, gLevelNum + 1,
+			SDL_Log("Smoke test passed: rendered %d frames of level %d%s (last frame: %u draws, %u from GPU cache, %u bytes streamed, %u programs)",
+					smokeFrames, gLevelNum + 1, gGamePaused ? ", paused" : "",
 					stats.drawCalls, stats.cachedDraws, stats.streamedBytes, stats.programsCompiled);
 			CleanQuit();
 		}
+
+		if (gGamePaused)
+			continue;
 
 
 			/*************************/
@@ -646,7 +656,8 @@ float	fps;
 			/* SEE IF PAUSED */
 			/*****************/
 
-		if (IsNeedDown(kNeed_UIPause, ANY_PLAYER))					// do regular pause mode
+		if (IsNeedDown(kNeed_UIPause, ANY_PLAYER)					// do regular pause mode
+			|| ConsumePendingBackgroundPause())						// ...or the app was sent to the background
 		{
 			DoPaused();
 		}
@@ -701,6 +712,7 @@ float	fps;
 	}
 
 	GrabMouse(false);
+	gIsInGame = false;
 
 	if (gGammaFadeFrac > 0)											// only fade out if we haven't called MakeFadeEvent(kFadeFlags_Out) already
 	{
@@ -992,6 +1004,9 @@ void LoadGlobalAssets(void)
 	LoadSpriteGroupFromSeries(SPRITE_GROUP_SPHEREMAPS,	SPHEREMAP_SObjType_COUNT,	"spheremap");
 	LoadSpriteGroupFromSeries(SPRITE_GROUP_PARTICLES,	PARTICLE_SObjType_COUNT,	"particle");
 	BlendAllSpritesInGroup(SPRITE_GROUP_PARTICLES);
+#if !defined(__TVOS__)
+	LoadSpriteGroupFromSeries(SPRITE_GROUP_TOUCH,		TOUCH_SObjType_COUNT,		"touch");
+#endif
 }
 
 void DisposeGlobalAssets(void)

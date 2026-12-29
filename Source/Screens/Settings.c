@@ -50,6 +50,17 @@ static void OnToggleFullscreen(void)
 	SetFullscreenMode(true);
 }
 
+static int ShouldDisplayTouchSettings(const MenuItem* mi)
+{
+	(void) mi;
+	return HasDirectTouchscreen() ? 0 : kMILayoutFlagHidden;
+}
+
+static void OnChangeTouchSettings(void)
+{
+	HideTouchControls();		// redrawn with the new look on the next touch
+}
+
 static void OnPickResetKeyboardBindings(void)
 {
 	ResetDefaultKeyboardBindings();
@@ -294,6 +305,7 @@ static const MenuItem gSettingsMenuTree[] =
 	{kMIPick, STR_CONFIGURE_GAMEPAD, .next='gpad' },
 	{kMIPick, STR_CONFIGURE_KEYBOARD, .next='keyb' },
 	{kMIPick, STR_CONFIGURE_MOUSE, .next='mous' },
+	{kMIPick, STR_TOUCH_CONTROLS, .next='tuch', .getLayoutFlags=ShouldDisplayTouchSettings },
 	{
 		kMICycler2, STR_VERTICAL_STEERING,
 		.cycler =
@@ -465,6 +477,57 @@ static const MenuItem gSettingsMenuTree[] =
 	{kMISpacer, .customHeight=.25f },
 	{kMIPick, STR_RESTORE_DEFAULT_CONFIG, .callback=OnPickResetMouseBindings, .customHeight=.5f },
 	{kMISpacer, .customHeight=.25f },
+	{kMIPick, STR_BACK_SYMBOL,		.next='BACK' },
+
+	//-------------------------------------------------------------------------
+	// TOUCH CONTROLS
+
+	{ .id='tuch' },
+	{kMILabel, .text=STR_TOUCH_CONTROLS},
+	{kMISpacer, .customHeight=.3f},
+	{
+		kMICycler2, STR_TOUCH_OVERLAY,
+		.callback = OnChangeTouchSettings,
+		.cycler =
+		{
+			.valuePtr = &gGamePrefs.touchOverlayMode,
+			.choices = { {STR_TOUCH_OVERLAY_AUTO, kTouchOverlayMode_Auto}, {STR_OFF, kTouchOverlayMode_Off} },
+		}
+	},
+	{
+		kMICycler2, STR_TOUCH_STICK,
+		.cycler =
+		{
+			.valuePtr = &gGamePrefs.touchStickLayout,
+			.choices = { {STR_TOUCH_STICK_FIXED, kTouchStick_Fixed}, {STR_TOUCH_STICK_FLOATING, kTouchStick_Floating} },
+		}
+	},
+	{
+		kMICycler2, STR_TOUCH_OPACITY,
+		.cycler =
+		{
+			.valuePtr = &gGamePrefs.touchOpacity,
+			.choices =
+			{
+				{STR_TOUCH_OPACITY_LOW, kTouchOpacity_Low},
+				{STR_TOUCH_OPACITY_MEDIUM, kTouchOpacity_Medium},
+				{STR_TOUCH_OPACITY_HIGH, kTouchOpacity_High},
+			},
+		}
+	},
+	{
+		kMICycler2, STR_TOUCH_SIZE,
+		.cycler =
+		{
+			.valuePtr = &gGamePrefs.touchScale,
+			.choices =
+			{
+				{STR_TOUCH_SIZE_SMALL, kTouchScale_Small},
+				{STR_TOUCH_SIZE_MEDIUM, kTouchScale_Medium},
+				{STR_TOUCH_SIZE_LARGE, kTouchScale_Large},
+			},
+		}
+	},
 	{kMIPick, STR_BACK_SYMBOL,		.next='BACK' },
 
 	//-------------------------------------------------------------------------

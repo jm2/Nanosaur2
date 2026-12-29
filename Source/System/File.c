@@ -425,6 +425,14 @@ OSErr LoadPrefs(void)
 
 	OSErr iErr = LoadUserDataFile(PREFS_FILENAME, PREFS_MAGIC, sizeof(gGamePrefs), (Ptr) &gGamePrefs);
 
+	if (iErr == badFileFormat)
+	{
+		// Prefs saved by a version without the touch settings: keep everything
+		// they have, and the defaults for the rest.
+		InitDefaultPrefs();
+		iErr = LoadUserDataFile(PREFS_FILENAME, PREFS_MAGIC, PREFS_V0_PAYLOAD_SIZE, (Ptr) &gGamePrefs);
+	}
+
 	SDL_memcpy(&gDiskShadowPrefs, &gGamePrefs, sizeof(PrefsType));
 
 	return iErr;

@@ -136,7 +136,34 @@ static void ParseCommandLine(int argc, char** argv)
 			SDL_strlcpy(gCommandLine.smokeScreenshotPath, argv[++i], sizeof(gCommandLine.smokeScreenshotPath));
 		}
 		else if (argument == "--smoke-touch-preview")
-			gCommandLine.smokeTouchPreview = true;
+		{
+			if (i + 1 >= argc)
+				throw std::invalid_argument("--smoke-touch-preview requires fixed, floating or menu");
+			std::string mode = argv[++i];
+			if (mode != "fixed" && mode != "floating" && mode != "menu")
+				throw std::invalid_argument("--smoke-touch-preview requires fixed, floating or menu");
+			SDL_strlcpy(gCommandLine.smokeTouchPreview, mode.c_str(), sizeof(gCommandLine.smokeTouchPreview));
+		}
+		else if (argument == "--smoke-touch-tap")
+		{
+			// FRAME:X:Y[:HOLD], with X and Y in 0..1 (fractions of the window size)
+			// and HOLD the number of frames the finger stays down (default 2)
+			if (i + 1 >= argc)
+				throw std::invalid_argument("--smoke-touch-tap requires FRAME:X:Y[:HOLD]");
+			if (gCommandLine.numSmokeTouchTaps >= MAX_SMOKE_TOUCH_TAPS)
+				throw std::invalid_argument("too many --smoke-touch-tap options");
+
+			SmokeTouchTap tap = {0};
+			tap.holdFrames = 2;
+			char trailing = 0;
+			int fields = SDL_sscanf(argv[++i], "%d:%f:%f:%d%c", &tap.frame, &tap.x, &tap.y, &tap.holdFrames, &trailing);
+			if ((fields != 3 && fields != 4)
+				|| tap.frame < 1 || tap.holdFrames < 1 || tap.x < 0 || tap.x > 1 || tap.y < 0 || tap.y > 1)
+			{
+				throw std::invalid_argument(std::string("Invalid --smoke-touch-tap value '") + argv[i] + "' (expected FRAME:X:Y[:HOLD])");
+			}
+			gCommandLine.smokeTouchTaps[gCommandLine.numSmokeTouchTaps++] = tap;
+		}
 		else if (argument == "--no-vsync")
 			gCommandLine.vsyncOverride = 0;
 		else if (argument == "--vsync")
@@ -147,6 +174,9 @@ static void ParseCommandLine(int argc, char** argv)
 
 	if (gCommandLine.smokeScreenshotPath[0] && !gCommandLine.smokeTestFrames)
 		throw std::invalid_argument("--smoke-screenshot requires --smoke-test-frames");
+
+	if ((gCommandLine.smokeTouchPreview[0] || gCommandLine.numSmokeTouchTaps) && !gCommandLine.smokeTestFrames)
+		throw std::invalid_argument("--smoke-touch-preview and --smoke-touch-tap require --smoke-test-frames");
 }
 
 static void SetGLAttributes(void)

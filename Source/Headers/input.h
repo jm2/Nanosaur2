@@ -129,6 +129,15 @@ void ResetDefaultKeyboardBindings(void);
 void ResetDefaultGamepadBindings(void);
 void ResetDefaultMouseBindings(void);
 
+void InstallInputEventWatch(void);
+Boolean ConsumePendingBackgroundPause(void);
+
+Boolean HasDirectTouchscreen(void);
+Boolean IsTouchControlsVisible(void);
+Boolean IsTouchFlightHUD(void);
+void HideTouchControls(void);
+void DrawTouchControls(void);
+
 OGLVector2D GetMouseDelta(void);
 OGLPoint2D GetMouseCoords640x480(void);
 void GrabMouse(Boolean capture);

@@ -104,7 +104,16 @@ typedef struct
 	Byte	rumbleIntensity;
 
 	InputBinding	bindings[NUM_CONTROL_NEEDS];
+
+	// Added with the touch controls. Prefs files saved before then end here;
+	// LoadPrefs keeps the defaults for these when it reads one.
+	Byte	touchOverlayMode;			// TouchOverlayMode
+	Byte	touchStickLayout;			// TouchStickLayout
+	Byte	touchOpacity;				// TouchOpacityLevel
+	Byte	touchScale;					// TouchScaleLevel
 }PrefsType;
+
+#define PREFS_V0_PAYLOAD_SIZE	offsetof(PrefsType, touchOverlayMode)
 
 
 

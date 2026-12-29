@@ -23,7 +23,25 @@ enum
 	SPRITE_GROUP_LEVELSPECIFIC		,
 	SPRITE_GROUP_OVERHEADMAP		,
 	SPRITE_GROUP_P2SKIN				,
+	SPRITE_GROUP_TOUCH				,
 	MAX_SPRITE_GROUPS
+};
+
+		/* TOUCH CONTROL SPRITES (Data/Sprites/touch, made by tools/generate_touch_sprites.py) */
+
+enum
+{
+	TOUCH_SObjType_Ring,
+	TOUCH_SObjType_StickBase,
+	TOUCH_SObjType_StickNub,
+	TOUCH_SObjType_Fire,
+	TOUCH_SObjType_Jetpack,
+	TOUCH_SObjType_Drop,
+	TOUCH_SObjType_NextWeapon,
+	TOUCH_SObjType_Camera,
+	TOUCH_SObjType_Pause,
+	TOUCH_SObjType_Back,
+	TOUCH_SObjType_COUNT
 };
 
 		/* GLOBAL SPRITES */
