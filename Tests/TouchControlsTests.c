@@ -640,6 +640,45 @@ static void TestContextSwitchDropsFingers(void)
 	CHECK(!state.stickFingerActive && state.output.yaw == 0.0f);
 }
 
+// The frame loop syncs the context before handling the frame's touches, so a tap in
+// the first frame after a menu opens (or closes) counts.
+static void TestTapInFirstFrameAfterContextSwitch(void)
+{
+	TouchControllerState state;
+	TouchLayout flight, menu;
+	TouchConfig cfg = kDefaultConfig;
+	TouchControls_Reset(&state);
+	FlightLayout(&flight, &cfg, 853, 480, NULL);
+	TouchControls_ComputeLayout(853, 480, NULL, kTouchContext_Menu, &cfg, true, 0.0f, &menu);
+	Reveal(&state, &cfg, &flight);
+
+	// Pause is still held when the pause menu opens...
+	const TouchButtonSpec* pause = FindButton(&flight, kTouchControl_Pause);
+	CHECK(TouchControls_HandleFingerDown(&state, &cfg, &flight, kTouch, DIRECT, "", 1,
+										 LogicalToNormX(&flight, pause->cx), LogicalToNormY(&flight, pause->cy)));
+	TouchControls_Evaluate(&state, &cfg, &flight);
+	CHECK(state.output.pause);
+
+	// ...and a menu tap in the menu's first frame still clicks
+	TouchControls_SyncContext(&state, &menu);
+	CHECK(TouchControls_HandleFingerDown(&state, &cfg, &menu, kTouch, DIRECT, "", 2, 0.5f, 0.6f));
+	TouchControls_Evaluate(&state, &cfg, &menu);
+	CHECK(state.output.pointerPressed);
+	CHECK(state.output.pointerX == 0.5f && state.output.pointerY == 0.6f);
+	TouchControls_HandleFingerUp(&state, kTouch, 1);		// the old pause finger lifting is harmless
+	TouchControls_HandleFingerUp(&state, kTouch, 2);
+	TouchControls_Evaluate(&state, &cfg, &menu);
+
+	// Back in flight, the stick grabbed in the first frame steers right away
+	TouchControls_SyncContext(&state, &flight);
+	float stickX = LogicalToNormX(&flight, flight.stick.restX + flight.stick.inputTravel);
+	float stickY = LogicalToNormY(&flight, flight.stick.restY);
+	CHECK(TouchControls_HandleFingerDown(&state, &cfg, &flight, kTouch, DIRECT, "", 3, stickX, stickY));
+	TouchControls_Evaluate(&state, &cfg, &flight);
+	CHECK(state.stickFingerActive);
+	CHECK(state.output.yaw != 0.0f);
+}
+
 static void TestGhostFingers(void)
 {
 	TouchControllerState state;
@@ -719,6 +758,7 @@ int main(void)
 	TestFixedStick();
 	TestFloatingStick();
 	TestContextSwitchDropsFingers();
+	TestTapInFirstFrameAfterContextSwitch();
 	TestGhostFingers();
 	TestTooManyFingers();
 

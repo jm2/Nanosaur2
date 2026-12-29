@@ -25,12 +25,64 @@ static std::string Read(const fs::path& path)
     return {std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>()};
 }
 
+// SDL on Android opens a relative path from internal storage (the pref path)
+// first, and only then from the APK. Model that lookup order.
+static PackagedAssetReader AndroidReader(const fs::path& internal, const fs::path& apk)
+{
+    return [internal, apk](const char* relativePath) {
+        const fs::path fromInternal = internal / relativePath;
+        const fs::path path = fs::exists(fromInternal) ? fromInternal : apk / relativePath;
+        if (!fs::is_regular_file(path))
+            throw std::runtime_error(std::string("Couldn't read asset: ") + relativePath);
+        return Read(path);
+    };
+}
+
+static void Package(const fs::path& apk, const std::string& bytes, char contentId)
+{
+    Write(apk / "Data/System/gamecontrollerdb.txt", "controllers");
+    Write(apk / "Data/asset.bin", bytes);
+    Write(apk / "Data/files.txt", "Data/System/gamecontrollerdb.txt\nData/asset.bin\n");
+    Write(apk / "Data/content.sha256", std::string(64, contentId));
+}
+
+// An app update must replace the extracted assets with the new APK's.
+static void TestAppUpdateUnderAndroidLookupOrder(const fs::path& scratch)
+{
+    const fs::path apk = scratch / "apk";
+    const fs::path internal = scratch / "internal";
+    const auto reader = AndroidReader(internal, apk);
+
+    Package(apk, "v1 bytes", 'a');
+    const fs::path root = AndroidAssetExtractionRoot(internal);
+    ExtractAndroidAssets(root, reader);
+    Check(Read(root / "Data/asset.bin") == "v1 bytes", "first launch extraction failed");
+
+    Package(apk, "v2 bytes", 'b');
+    ExtractAndroidAssets(root, reader);
+    Check(Read(root / "Data/asset.bin") == "v2 bytes", "app update re-extracted the old assets");
+    Check(Read(root / "Data/.asset-content") == std::string(64, 'b'), "app update not marked current");
+    Check(!fs::exists(internal / "Data"), "extracted assets shadow the APK's Data directory");
+
+    // Control: extracting straight into internal storage really does go stale under
+    // this lookup order, so the checks above test something.
+    const fs::path controlApk = scratch / "control-apk";
+    const fs::path controlInternal = scratch / "control-internal";
+    const auto controlReader = AndroidReader(controlInternal, controlApk);
+    Package(controlApk, "v1 bytes", 'a');
+    ExtractAndroidAssets(controlInternal, controlReader);
+    Package(controlApk, "v2 bytes", 'b');
+    ExtractAndroidAssets(controlInternal, controlReader);
+    Check(Read(controlInternal / "Data/asset.bin") == "v1 bytes", "lookup-order model no longer reproduces stale assets");
+}
+
 int main(int argc, char** argv)
 {
     try
     {
         Check(argc == 2, "scratch directory required");
         fs::current_path(argv[1]);
+        TestAppUpdateUnderAndroidLookupOrder(fs::current_path() / "lookup-order");
         const auto destination = fs::current_path() / "installed";
         Write("Data/System/gamecontrollerdb.txt", "controllers");
         Write("Data/asset.bin", "old bytes");

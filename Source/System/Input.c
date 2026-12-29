@@ -977,8 +977,11 @@ void DoSDLMaintenance(void)
 	MouseSmoothing_StartFrame();
 #endif
 
-	// Keep the layout current for this frame's hit-testing
+	// Keep the layout current for this frame's hit-testing, and drop fingers held
+	// over from before a menu opened or closed (before this frame's touches arrive)
 	RefreshTouchLayout();
+	if (gTouchLayoutValid)
+		TouchControls_SyncContext(&gTouchState, &gTouchLayout);
 
 	SDL_PumpEvents();
 	SDL_Event event;

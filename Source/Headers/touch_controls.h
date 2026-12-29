@@ -241,6 +241,11 @@ void TouchControls_PruneMissingFingers(TouchControllerState* state, const TouchL
 // Turn the tracked fingers into this frame's output.
 void TouchControls_Evaluate(TouchControllerState* state, const TouchConfig* config, const TouchLayout* layout);
 
+// Call at the start of a frame, after refreshing the layout and before handling the
+// frame's touch events: if the context changed (flight <-> menu), drop the fingers
+// held over from the old context now, so a finger that goes down this frame survives.
+void TouchControls_SyncContext(TouchControllerState* state, const TouchLayout* layout);
+
 #ifdef __cplusplus
 }
 #endif

@@ -41,6 +41,25 @@ def manifest_test(scratch):
     run(command)
     assert marker.read_bytes() != before, "asset rename did not change identity"
     before = marker.read_bytes()
+    # Files the Android Gradle plugin leaves out of the APK must not be listed,
+    # or extraction would fail looking for them.
+    ignored = (".DS_Store", "_build/stray.bin", "backup.bin~", "Thumbs.db", "Nested/.hidden/x.bin",
+               "Nested/CVS/Entries", "notes.SCC", "PICASA.INI")
+    for name in ignored:
+        write(assets / "Data" / name, "not packaged")
+    write(assets / "Data/_not_a_dir.bin", "packaged: only directories starting with _ are skipped")
+    run(command)
+    listed = (assets / "Data/files.txt").read_text().splitlines()
+    for name in ignored:
+        assert f"Data/{name}" not in listed, f"manifest lists {name}, which the APK omits"
+    assert "Data/_not_a_dir.bin" in listed, "manifest skipped a file starting with _"
+    (assets / "Data/_not_a_dir.bin").unlink()
+    run(command)
+    assert marker.read_bytes() == before, "files the APK omits changed the content identity"
+    for name in ignored:
+        (assets / "Data" / name).unlink()
+    for folder in ("_build", "Nested/.hidden", "Nested/CVS", "Nested"):
+        (assets / "Data" / folder).rmdir()
     for name in ("semi;colon.bin", "nested;dir/asset.bin"):
         invalid = assets / "Data" / name
         write(invalid, "unsupported")

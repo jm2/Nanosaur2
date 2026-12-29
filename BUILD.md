@@ -60,6 +60,7 @@ If you want to build the game **manually** instead, the next sections describe h
     ```
     cmake -G "Visual Studio 18 2026" -A x64 -S . -B build
     ```
+    (`build.py` doesn't name a generator, so CMake uses the newest Visual Studio installed.)
 1. Now you can open `build/Nanosaur2.sln` in Visual Studio, or you can just go ahead and build the game:
     ```
     cmake --build build --config Release

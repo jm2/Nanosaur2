@@ -674,6 +674,18 @@ void TouchControls_PruneMissingFingers(TouchControllerState* state, const TouchL
 /*    EVALUATION            */
 /****************************/
 
+void TouchControls_SyncContext(TouchControllerState* state, const TouchLayout* layout)
+{
+	if (!state || !layout || state->lastContext == layout->context)
+		return;
+
+	// Switching between menus and flight drops held fingers, so a flight button
+	// can't confirm or cancel the pause menu it just opened.
+	if (state->visible)
+		TouchControls_ClearFingers(state);
+	state->lastContext = layout->context;
+}
+
 void TouchControls_Evaluate(TouchControllerState* state, const TouchConfig* config, const TouchLayout* layout)
 {
 	if (!state || !layout)
@@ -686,14 +698,9 @@ void TouchControls_Evaluate(TouchControllerState* state, const TouchConfig* conf
 		return;
 	}
 
-	// Switching between menus and flight drops held fingers, so a flight button
-	// can't confirm or cancel the pause menu it just opened.
-	if (state->lastContext != layout->context)
-	{
-		if (state->visible)
-			TouchControls_ClearFingers(state);
-		state->lastContext = layout->context;
-	}
+	// Normally done at frame start (see TouchControls_SyncContext); this catches a
+	// context switch that happened since then.
+	TouchControls_SyncContext(state, layout);
 
 	memset(state->controlPressed, 0, sizeof(state->controlPressed));
 	memset(&state->output, 0, sizeof(state->output));
