@@ -466,18 +466,30 @@ void OGL_SwapWindow(void)
 #endif
 }
 
+static int gSwapInterval = 1;			// what OGL_SetSwapInterval last applied
+
 void OGL_SetSwapInterval(int interval)
 {
 #if defined(N2_IOS_ANGLE)
 	OGL_Context_ANGLE_SetSwapInterval(interval);
 #elif defined(__ANDROID__) || defined(__IOS__) || defined(__TVOS__)
 	// Mobile displays are always vsynced; tearing isn't an option there.
-	(void) interval;
+	interval = 1;
 	SDL_GL_SetSwapInterval(1);
 #else
 	if (!SDL_GL_SetSwapInterval(interval) && interval < 0)
+	{
 		SDL_GL_SetSwapInterval(1);		// adaptive vsync unsupported: fall back to regular vsync
+		interval = 1;
+	}
 #endif
+	gSwapInterval = interval;
+}
+
+// Works on every backend (on iOS, SDL has no GL context to ask: ANGLE owns it)
+int OGL_GetSwapInterval(void)
+{
+	return gSwapInterval;
 }
 
 /**************** OGL: SCREENSHOTS *********************/
@@ -712,6 +724,11 @@ OGLStyleDefType *styleDefPtr = &setupDefPtr->styles;
 
 static void ClearAllBuffersToBlack(void)
 {
+	// No GPU work while the app is backgrounded (mobile): a screen being torn down
+	// mid-fade can get here after the app has gone to the background
+	if (OGL_IsAppInBackground())
+		return;
+
 	glClearColor(0,0,0,1);
 	if (IsStereoShutter())
 	{
@@ -1004,6 +1021,10 @@ do_anaglyph:
 			/* ON-SCREEN TOUCH CONTROLS     */
 			/********************************/
 
+	// The controls aren't part of the 3D scene: in anaglyph mode, draw them once,
+	// in full color, over both eyes' passes (which leave a one-eye color mask)
+	if (IsStereoAnaglyph())
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
 	DrawTouchControls();
 
 

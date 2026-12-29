@@ -112,6 +112,16 @@ def logo_banner(size: tuple[int, int], logo_width: float, darken: float = 0.72,
     return canvas
 
 
+def logo_layer(size: tuple[int, int], logo_width: float, logo_center: tuple[float, float]) -> Image.Image:
+    """Just the title logo (and its shadow) on a transparent canvas: the front
+    layer of a tvOS app icon, which floats over the backdrop when focused."""
+    w, h = size
+    canvas = Image.new("RGBA", size, (0, 0, 0, 0))
+    logo = fit(load_logo(), (round(w * logo_width), round(h * 0.70)))
+    paste_centered(canvas, logo, (w * logo_center[0], h * logo_center[1]), shadow=max(2, h // 60))
+    return canvas
+
+
 def save(image: Image.Image, path: str, opaque: bool) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     if opaque or path.endswith(".jpg"):
@@ -141,11 +151,14 @@ def main() -> int:
     # iOS: one opaque 1024 icon (Xcode derives the rest)
     save(emblem_icon(1024, 0.84, background=True), os.path.join(IOS_ICONSET, "Icon-1024.png"), opaque=True)
 
-    # tvOS: layered app icons (back layer carries the art) and top shelf images
-    save(logo_banner((400, 240), 0.84, focus=(0.5, 0.62), logo_center=(0.5, 0.6)), os.path.join(TVOS_BRAND, "App Icon.imagestack", "Back.imagestacklayer",
-                                                    "Content.imageset", "Icon-400x240.png"), opaque=True)
-    save(logo_banner((1280, 768), 0.84, focus=(0.5, 0.62), logo_center=(0.5, 0.6)), os.path.join(TVOS_BRAND, "App Icon - App Store.imagestack", "Back.imagestacklayer",
-                                                     "Content.imageset", "Icon-1280x768.png"), opaque=True)
+    # tvOS: layered app icons (tvOS requires at least two layers: the backdrop at
+    # the back, the logo in front for the focus parallax) and top shelf images
+    for stack, size in (("App Icon.imagestack", (400, 240)), ("App Icon - App Store.imagestack", (1280, 768))):
+        name = f"{size[0]}x{size[1]}"
+        save(backdrop_scene(size, 0.72, focus=(0.5, 0.62)),
+             os.path.join(TVOS_BRAND, stack, "Back.imagestacklayer", "Content.imageset", f"Icon-{name}.png"), opaque=True)
+        save(logo_layer(size, 0.84, logo_center=(0.5, 0.6)),
+             os.path.join(TVOS_BRAND, stack, "Front.imagestacklayer", "Content.imageset", f"Icon-{name}-Front.png"), opaque=False)
     save(logo_banner((1920, 720), 0.44, focus=(0.5, 0.30), logo_center=(0.7, 0.52)), os.path.join(TVOS_BRAND, "Top Shelf Image.imageset", "TopShelf-1920x720.png"), opaque=True)
     save(logo_banner((2320, 720), 0.38, focus=(0.5, 0.30), logo_center=(0.72, 0.52)), os.path.join(TVOS_BRAND, "Top Shelf Image Wide.imageset", "TopShelf-2320x720.png"), opaque=True)
     return 0

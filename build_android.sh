@@ -303,10 +303,11 @@ if [ "$DO_RUN" = true ]; then
 
         echo "--> Processing Device: $DEVICE_SERIAL"
         echo "    Installing APK..."
-        adb -s "$DEVICE_SERIAL" install -r "$APK_PATH"
+        # </dev/null: adb must not read the rest of this loop's device list from stdin
+        adb -s "$DEVICE_SERIAL" install -r "$APK_PATH" < /dev/null
 
         echo "    Launching Activity..."
-        adb -s "$DEVICE_SERIAL" shell am start -n "$GAME_IDENTIFIER/org.libsdl.app.SDLActivity"
+        adb -s "$DEVICE_SERIAL" shell -n am start -n "$GAME_IDENTIFIER/org.libsdl.app.SDLActivity" < /dev/null
         echo "--> Done with $DEVICE_SERIAL"
     done < <(adb devices | tail -n +2)
 fi

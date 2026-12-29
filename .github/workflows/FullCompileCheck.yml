@@ -79,8 +79,11 @@ jobs:
 
       # Boot the game, fly every level and drive the touch controls (pause, resume,
       # steering) with AddressSanitizer and UBSan watching, on Mesa's software renderer.
+      # UBSan only prints a report and carries on by default: halt, so a report fails the job.
       - name: Build with sanitizers
         if: matrix.platform.name == 'Linux/GCC'
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
           cmake -S . -B build-sanitize -DCMAKE_BUILD_TYPE=Debug -DBUILD_SDL_FROM_SOURCE=ON -DSANITIZE=ON
           cmake --build build-sanitize --parallel 4
@@ -91,6 +94,7 @@ jobs:
         env:
           SDL_AUDIO_DRIVER: dummy
           LIBGL_ALWAYS_SOFTWARE: "1"
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: xvfb-run -a -s "-screen 0 1280x720x24" python3 Tests/StartupSmokeTests.py build-sanitize/Nanosaur2 --touch
 
       # The OpenGL ES 3.0 renderer (the one Android, iOS and tvOS use) must draw

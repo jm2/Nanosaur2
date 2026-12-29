@@ -17,6 +17,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 extern "C"
 {
@@ -116,6 +117,76 @@ static int ParseIntegerArgument(const char* option, int argc, char** argv, int* 
 	return value;
 }
 
+// Parse a whole field as an integer in [minimum, maximum].
+static bool ParseIntField(const std::string& field, int minimum, int maximum, int* out)
+{
+	int value = 0;
+	auto [parseEnd, error] = std::from_chars(field.data(), field.data() + field.size(), value);
+	if (field.empty() || error != std::errc() || parseEnd != field.data() + field.size() || value < minimum || value > maximum)
+		return false;
+	*out = value;
+	return true;
+}
+
+// Parse a whole field as a number in [0, 1].
+static bool ParseUnitField(const std::string& field, float* out)
+{
+	if (field.empty() || SDL_isspace((unsigned char) field[0]))
+		return false;
+	char* end = nullptr;
+	double value = SDL_strtod(field.c_str(), &end);
+	if (end != field.c_str() + field.size() || !(value >= 0.0 && value <= 1.0))
+		return false;
+	*out = (float) value;
+	return true;
+}
+
+// FRAME:X:Y[:HOLD] or FRAME:CONTROL[:HOLD] (see --smoke-touch-tap below)
+static bool ParseSmokeTouchTap(const char* value, SmokeTouchTap* tap)
+{
+	static const char* const kControls[] = {"back", "fire", "jetpack", "drop", "next", "camera", "pause", "stick"};
+	constexpr int kMaxFrame = 100000;		// as --smoke-test-frames; FRAME + HOLD can't overflow
+
+	std::vector<std::string> fields;
+	std::string text(value);
+	for (size_t start = 0; ; )
+	{
+		size_t colon = text.find(':', start);
+		fields.push_back(text.substr(start, colon == std::string::npos ? std::string::npos : colon - start));
+		if (colon == std::string::npos)
+			break;
+		start = colon + 1;
+	}
+
+	*tap = {};
+	tap->holdFrames = 2;
+	if (fields.size() < 2 || !ParseIntField(fields[0], 1, kMaxFrame, &tap->frame))
+		return false;
+
+	bool isControl = false;
+	for (const char* control : kControls)
+		isControl |= fields[1] == control;
+
+	size_t holdField;
+	if (isControl)
+	{
+		SDL_strlcpy(tap->target, fields[1].c_str(), sizeof(tap->target));
+		holdField = 2;
+	}
+	else
+	{
+		if (fields.size() < 3 || !ParseUnitField(fields[1], &tap->x) || !ParseUnitField(fields[2], &tap->y))
+			return false;
+		holdField = 3;
+	}
+
+	if (fields.size() > holdField + 1)
+		return false;
+	if (fields.size() == holdField + 1 && !ParseIntField(fields[holdField], 1, kMaxFrame, &tap->holdFrames))
+		return false;
+	return true;
+}
+
 static void ParseCommandLine(int argc, char** argv)
 {
 	SDL_memset(&gCommandLine, 0, sizeof(gCommandLine));
@@ -157,28 +228,9 @@ static void ParseCommandLine(int argc, char** argv)
 			if (gCommandLine.numSmokeTouchTaps >= MAX_SMOKE_TOUCH_TAPS)
 				throw std::invalid_argument("too many --smoke-touch-tap options");
 
-			static const char* const kControls[] = {"back", "fire", "jetpack", "drop", "next", "camera", "pause", "stick"};
-			SmokeTouchTap tap = {0};
-			tap.holdFrames = 2;
-			char trailing = 0;
-			char name[sizeof(tap.target)] = {0};
+			SmokeTouchTap tap;
 			const char* value = argv[++i];
-			bool valid;
-			int fields = SDL_sscanf(value, "%d:%11[a-z]:%d%c", &tap.frame, name, &tap.holdFrames, &trailing);
-			if (fields == 2 || fields == 3)
-			{
-				valid = false;
-				for (const char* control : kControls)
-					valid |= SDL_strcmp(name, control) == 0;
-				SDL_strlcpy(tap.target, name, sizeof(tap.target));
-			}
-			else
-			{
-				tap.holdFrames = 2;
-				fields = SDL_sscanf(value, "%d:%f:%f:%d%c", &tap.frame, &tap.x, &tap.y, &tap.holdFrames, &trailing);
-				valid = (fields == 3 || fields == 4) && tap.x >= 0 && tap.x <= 1 && tap.y >= 0 && tap.y <= 1;
-			}
-			if (!valid || tap.frame < 1 || tap.holdFrames < 1)
+			if (!ParseSmokeTouchTap(value, &tap))
 			{
 				throw std::invalid_argument(std::string("Invalid --smoke-touch-tap value '") + value + "' (expected FRAME:X:Y[:HOLD] or FRAME:CONTROL[:HOLD])");
 			}

@@ -548,8 +548,10 @@ static void UpdateTouchInputNeeds(void)
 
 	for (int i = 0; i < NUM_CONTROL_NEEDS; i++)
 	{
-		gTouchNeedAnalog[i] = analog[i];
 		UpdateKeyState(&gTouchNeedStates[i], active[i]);
+		// After InvalidateAllInputs, a need stays ignored until its finger lifts:
+		// its analog value too, or a held stick would keep steering
+		gTouchNeedAnalog[i] = (gTouchNeedStates[i] & KEYSTATE_ACTIVE_BIT) ? analog[i] : 0.0f;
 	}
 }
 
@@ -675,7 +677,8 @@ static void DrawTouchButton(const TouchButtonSpec* btn, bool pressed, float alph
 
 void DrawTouchControls(void)
 {
-	if (!IsTouchControlsVisible() || IsStereo())
+	// Shutter glasses would need both eye buffers (that mode isn't offered anyway)
+	if (!IsTouchControlsVisible() || IsStereoShutter())
 		return;
 
 	if (gSpriteGroupList[SPRITE_GROUP_TOUCH] == NULL)

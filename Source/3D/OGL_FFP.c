@@ -583,6 +583,43 @@ void FFP_BeginFrame(void)
 	gStreamEBOOffset = 0;
 }
 
+// Makes sure the next uploads totalling `bytes` (each padded for alignment) fit in
+// the streaming buffer, orphaning it now if not. A draw that uploads several
+// attributes reserves them all first: orphaning between two of its uploads would
+// discard the attributes uploaded before.
+static void StreamReserve(GLenum target, size_t bytes)
+{
+	size_t* offset;
+	size_t* capacity;
+
+	if (target == GL_ARRAY_BUFFER)
+	{
+		offset = &gStreamVBOOffset;
+		capacity = &gStreamVBOCapacity;
+		BindArrayBuffer(gStreamVBO);
+	}
+	else
+	{
+		offset = &gStreamEBOOffset;
+		capacity = &gStreamEBOCapacity;
+		BindElementBuffer(gStreamEBO);
+	}
+
+	size_t aligned = (*offset + 15u) & ~(size_t)15u;
+	if (aligned + bytes <= *capacity)
+		return;
+
+	if (bytes > *capacity)
+	{
+		size_t newCap = *capacity ? *capacity : 65536u;
+		while (newCap < bytes)
+			newCap *= 2u;
+		*capacity = newCap;
+	}
+	glBufferData(target, (GLsizeiptr) *capacity, NULL, GL_STREAM_DRAW);
+	*offset = 0;
+}
+
 // Appends data to a streaming buffer, orphaning it when it fills up.
 // Returns the byte offset of the data within the buffer.
 static size_t StreamUpload(GLenum target, const void* data, size_t bytes)
@@ -1520,8 +1557,21 @@ static void* BuildIndices(const void* indices, GLenum indexType, GLsizei count, 
 	return idxBuf;
 }
 
+static size_t ArrayUploadBytes(const ClientArray* a, uint32_t numVerts)
+{
+	size_t elem = ElementSize(a->size, a->type);
+	size_t stride = a->stride ? (size_t) a->stride : elem;
+	return (numVerts > 0) ? ((size_t)(numVerts - 1) * stride + elem) : 0;
+}
+
 static void UploadArraysToStream(const ArrayBinding* bindings, int numBindings, uint32_t first, uint32_t numVerts, uint32_t* outMask)
 {
+	// Room for every attribute of this draw, including alignment padding
+	size_t total = 0;
+	for (int b = 0; b < numBindings; b++)
+		total += ArrayUploadBytes(bindings[b].array, numVerts) + 15u;
+	StreamReserve(GL_ARRAY_BUFFER, total);
+
 	uint32_t mask = 0;
 	for (int b = 0; b < numBindings; b++)
 	{
@@ -1529,7 +1579,7 @@ static void UploadArraysToStream(const ArrayBinding* bindings, int numBindings, 
 		size_t elem = ElementSize(a->size, a->type);
 		size_t stride = a->stride ? (size_t) a->stride : elem;
 		const uint8_t* src = (const uint8_t*) a->pointer + (size_t) first * stride;
-		size_t bytes = (numVerts > 0) ? ((size_t)(numVerts - 1) * stride + elem) : 0;
+		size_t bytes = ArrayUploadBytes(a, numVerts);
 
 		size_t offset = StreamUpload(GL_ARRAY_BUFFER, src, bytes);
 		SetAttribEnabled(bindings[b].loc, true);
@@ -1750,7 +1800,10 @@ static void DrawClientArrays(GLenum mode, GLint first, GLsizei count, GLenum ind
 		GLenum gpuType;
 		GLsizei gpuCount;
 		size_t idxBytes;
-		void* idx = BuildIndices(indices, indexType, count, minV, expandQuads, numVerts, &gpuType, &gpuCount, &idxBytes);
+		// The uploaded vertices start at minV. Indices from the caller are rebased onto
+		// that; generated ones (non-indexed quads) already count from 0.
+		uint32_t indexBase = indices ? minV : 0;
+		void* idx = BuildIndices(indices, indexType, count, indexBase, expandQuads, numVerts, &gpuType, &gpuCount, &idxBytes);
 		if (!idx || gpuCount == 0)
 			return;
 		size_t offset = StreamUpload(GL_ELEMENT_ARRAY_BUFFER, idx, idxBytes);

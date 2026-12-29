@@ -72,5 +72,7 @@ int OGL_SelectAchievedRefreshRate(int displayMaxHz, int displayLinkHz, int measu
 			effectiveHz = floored;
 	}
 
-	return effectiveHz > 0 ? effectiveHz : 60;
+	// The documented floor: a display link slower than 30 Hz (an adaptive display
+	// idling, say) mustn't drag the reported rate below it
+	return effectiveHz >= 30 ? effectiveHz : 30;
 }

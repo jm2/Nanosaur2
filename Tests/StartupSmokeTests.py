@@ -25,21 +25,35 @@ import tempfile
 LEVELS = (1, 2, 3)
 
 
-def run_game(exe: Path, home: Path, args: list[str], timeout: int) -> str:
+# Invalid --smoke-touch-tap values the game must refuse
+INVALID_TAPS = ("1:fire:garbage", "1:0.5:0.5garbage", "1:stick:2147483647", "0:pause", "1:0.5",
+                "1:pause:2:3", "1:1.5:0.5", "1: 0.5:0.5", "1:nan:0.5", "1:nowhere")
+
+
+def launch(exe: Path, home: Path, args: list[str], timeout: int) -> tuple[int, str]:
     env = dict(os.environ)
     env["HOME"] = str(home)
     env["XDG_CONFIG_HOME"] = str(home / ".config")
     env["XDG_DATA_HOME"] = str(home / ".local/share")
     env.setdefault("SDL_AUDIO_DRIVER", "dummy")
     env.setdefault("ASAN_OPTIONS", "detect_leaks=0")		# GL drivers leak by design
+    env.setdefault("UBSAN_OPTIONS", "print_stacktrace=1")
     command = [str(exe), *args]
     try:
         result = subprocess.run(command, env=env, cwd=exe.parent, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired as error:
         raise SystemExit(f"FAIL (timed out after {timeout}s): {' '.join(command)}\n{error.stdout or ''}{error.stderr or ''}")
     output = result.stdout + result.stderr
-    if result.returncode != 0 or "Smoke test passed" not in output:
-        raise SystemExit(f"FAIL (exit {result.returncode}): {' '.join(command)}\n{output}")
+    # UBSan reports and carries on by default: a report must still fail the test
+    if "runtime error:" in output:
+        raise SystemExit(f"FAIL (undefined behavior): {' '.join(command)}\n{output}")
+    return result.returncode, output
+
+
+def run_game(exe: Path, home: Path, args: list[str], timeout: int) -> str:
+    returncode, output = launch(exe, home, args, timeout)
+    if returncode != 0 or "Smoke test passed" not in output:
+        raise SystemExit(f"FAIL (exit {returncode}): {' '.join(args)}\n{output}")
     return output
 
 
@@ -120,6 +134,13 @@ def main() -> int:
                 compare(shot, other_shot, f"level {level}")
 
         if args.touch:
+            print("Invalid --smoke-touch-tap values")
+            for value in INVALID_TAPS:
+                returncode, output = launch(exe, home, ["--level", "1", "--smoke-test-frames", "5",
+                                                        "--smoke-touch-tap", value], 60)
+                if returncode == 0 or "Invalid --smoke-touch-tap" not in output:
+                    raise SystemExit(f"FAIL: --smoke-touch-tap {value} was accepted\n{output}")
+
             # Fixed and floating flight overlays
             for layout in ("fixed", "floating"):
                 print(f"Touch overlay ({layout} stick)")

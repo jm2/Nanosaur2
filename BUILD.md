@@ -31,6 +31,7 @@ If you want to build the game **manually** instead, the next sections describe h
 1. Install the prerequisites:
     - Xcode (preferably the latest version)
     - [CMake](https://formulae.brew.sh/formula/cmake) 3.21+ (installing via Homebrew is recommended)
+    - Python 3, for the tests (or pass `-DBUILD_TESTING=OFF` to the first `cmake` call to skip them)
 1. Clone the repo **recursively**:
     ```
     git clone --recurse-submodules https://github.com/jm2/Nanosaur2.git
@@ -51,6 +52,7 @@ If you want to build the game **manually** instead, the next sections describe h
 1. Install the prerequisites:
     - Visual Studio 2026 with the C++ toolchain (Visual Studio 2022 also works: pass `-G "Visual Studio 17 2022"` instead)
     - [CMake](https://cmake.org/download/) 4.2+ (needed for the Visual Studio 2026 generator)
+    - Python 3, for the tests (or pass `-DBUILD_TESTING=OFF` to the first `cmake` call to skip them)
 1. Clone the repo **recursively**:
     ```
     git clone --recurse-submodules https://github.com/jm2/Nanosaur2.git
@@ -72,6 +74,7 @@ If you want to build the game **manually** instead, the next sections describe h
 1. Install the prerequisites from your package manager:
     - C17 and C++20 compilers
     - CMake 3.21+
+    - Python 3, for the tests (or pass `-DBUILD_TESTING=OFF` to the first `cmake` call to skip them)
     - OpenGL development libraries (e.g. "libgl1-mesa-dev" on Ubuntu)
     - The development packages for the SDL backends you want (X11, Wayland, PipeWire, PulseAudio, ...). `.github/workflows/FullCompileCheck.yml` lists the full set for Ubuntu.
 1. Clone the repo **recursively**:

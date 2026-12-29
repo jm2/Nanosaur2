@@ -656,8 +656,11 @@ float	fps;
 			/* SEE IF PAUSED */
 			/*****************/
 
+		// Always consume a background request, even when Pause is also down this
+		// frame: left pending, it would pause the game again right after resuming
+		bool backgroundPause = ConsumePendingBackgroundPause();
 		if (IsNeedDown(kNeed_UIPause, ANY_PLAYER)					// do regular pause mode
-			|| ConsumePendingBackgroundPause())						// ...or the app was sent to the background
+			|| backgroundPause)										// ...or the app was sent to the background
 		{
 			DoPaused();
 		}
@@ -1095,6 +1098,8 @@ unsigned long	someLong;
 		gLevelNum = gCommandLine.bootToLevel - 1;
 		gSkipLevelIntro = true;
 		gPlayingFromSavedGame = false;
+		gPlayNow = true;					// as when starting from the main menu (screens such as the
+											// 3D glasses calibration check it to tell they're in a game)
 		PlayGame_Adventure();
 		CleanQuit();
 	}

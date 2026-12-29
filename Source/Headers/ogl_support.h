@@ -288,6 +288,7 @@ bool OGL_IsContextReady(void);
 bool OGL_MakeContextCurrent(void);
 void OGL_SwapWindow(void);
 void OGL_SetSwapInterval(int interval);
+int OGL_GetSwapInterval(void);
 void OGL_OnAppWillEnterBackground(void);
 void OGL_OnAppDidEnterForeground(void);
 bool OGL_IsAppInBackground(void);

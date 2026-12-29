@@ -211,8 +211,7 @@ void DrawLoading(float percent)
 	//}
 
 	// Kill vsync so we don't waste 16ms before loading the next asset
-	int vsyncBackup = 0;
-	SDL_GL_GetSwapInterval(&vsyncBackup);
+	int vsyncBackup = OGL_GetSwapInterval();
 	OGL_SetSwapInterval(0);
 
 	// Draw thermometer

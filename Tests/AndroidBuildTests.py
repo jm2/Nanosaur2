@@ -44,7 +44,7 @@ def manifest_test(scratch):
     # Files the Android Gradle plugin leaves out of the APK must not be listed,
     # or extraction would fail looking for them.
     ignored = (".DS_Store", "_build/stray.bin", "backup.bin~", "Thumbs.db", "Nested/.hidden/x.bin",
-               "Nested/CVS/Entries", "notes.SCC", "PICASA.INI")
+               "Nested/CVS/Entries", "notes.SCC", "PICASA.INI", "backup~/x.bin", "Old.scc/x.bin")
     for name in ignored:
         write(assets / "Data" / name, "not packaged")
     write(assets / "Data/_not_a_dir.bin", "packaged: only directories starting with _ are skipped")
@@ -58,7 +58,7 @@ def manifest_test(scratch):
     assert marker.read_bytes() == before, "files the APK omits changed the content identity"
     for name in ignored:
         (assets / "Data" / name).unlink()
-    for folder in ("_build", "Nested/.hidden", "Nested/CVS", "Nested"):
+    for folder in ("_build", "Nested/.hidden", "Nested/CVS", "Nested", "backup~", "Old.scc"):
         (assets / "Data" / folder).rmdir()
     for name in ("semi;colon.bin", "nested;dir/asset.bin"):
         invalid = assets / "Data" / name

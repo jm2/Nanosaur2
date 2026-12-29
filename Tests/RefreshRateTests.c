@@ -52,6 +52,12 @@ int main(void)
 
 	// Never below 30
 	CHECK_EQ(OGL_SelectAchievedRefreshRate(120, 120, 5), 30);
+
+	// A display link slower than 30 Hz (e.g. an idling adaptive display) still
+	// reports the documented 30 Hz minimum
+	CHECK_EQ(OGL_SelectAchievedRefreshRate(120, 24, 0), 30);
+	CHECK_EQ(OGL_SelectAchievedRefreshRate(120, 24, 5), 30);
+	CHECK_EQ(OGL_SelectAchievedRefreshRate(24, 0, 0), 30);
 	CHECK_EQ(OGL_SelectAchievedRefreshRate(60, 60, 1), 30);
 
 	printf("RefreshRateTests: all passed\n");
