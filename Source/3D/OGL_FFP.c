@@ -2814,7 +2814,14 @@ void FFP_DeleteTextures(GLsizei n, const GLuint* textures)
 
 void FFP_Hint(GLenum target, GLenum mode)
 {
+	// Forward only the hints the shader pipeline still has: the fixed-function ones
+	// (fog, perspective correction, Apple's transform hint) have nothing to apply to.
+	// Core profiles dropped GL_GENERATE_MIPMAP_HINT (macOS's gl3.h doesn't define it).
+#if N2_GLES3
 	if (target == GL_GENERATE_MIPMAP_HINT || target == GL_FRAGMENT_SHADER_DERIVATIVE_HINT)
+#else
+	if (target == GL_FRAGMENT_SHADER_DERIVATIVE_HINT)
+#endif
 		glHint(target, mode);
 }
 
