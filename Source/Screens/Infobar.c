@@ -48,11 +48,11 @@ static inline float AnchorBottom(float y);
 #define MAP_SCALE		80.0f
 #define MAP_SCALE2		(MAP_SCALE * .8 * .5)
 #define	MAP_X			AnchorRight(MAP_SCALE - 25)
-#define	MAP_Y			AnchorBottom(MAP_SCALE * .6f)
+#define	MAP_Y			(IsTouchFlightHUD() ? AnchorTop(140) : AnchorBottom(MAP_SCALE * .6f))	// touch: clear of the right thumb
 
 #define	LIVES_SCALE		25.0f
 #define	LIVES_X			AnchorLeft(0.0f)
-#define	LIVES_Y			AnchorBottom(LIVES_SCALE * .6f + 22.5)
+#define	LIVES_Y			(IsTouchFlightHUD() ? AnchorTop(HEALTH_SCALE + 4) : AnchorBottom(LIVES_SCALE * .6f + 22.5))	// touch: clear of the stick
 
 #define	WEAPON_X		AnchorLeft(150.0f)
 #define	WEAPON_Y		AnchorTop(0)

@@ -393,3 +393,17 @@ Really quit?,Sûr de quitter?,Wirklich beenden?,,Uscire davvero?,Verkligen avslu
 Mission: FAILED,Mission : ÉCHEC,Auftrag: GESCHEITERT,,Missione: FALLITA,,,Задание: ПРОВАЛЕНО
 Enter Wormhole,Entrez dans le Vortex,Betreten Sie das Wurmloch,,"Entra nel cunicolo
 spazio-temporale",,,Войдите в червоточину
+Touch Controls,Commandes tactiles,Touch-Steuerung,Controles táctiles,Comandi touch,Pekkontroller,Aanraakbediening,Сенсорное управление
+On-Screen Controls,Commandes à l'écran,Bildschirmsteuerung,Controles en pantalla,Comandi su schermo,Kontroller på skärmen,Bediening op scherm,Экранное управление
+When Touched,Au toucher,Bei Berührung,Al tocar,Al tocco,Vid beröring,Bij aanraken,При касании
+Flight Stick,Manche,Steuerknüppel,Palanca,Cloche,Styrspak,Stuurknuppel,Джойстик
+Fixed,Fixe,Fest,Fija,Fissa,Fast,Vast,Фиксированный
+Floating,Flottant,Schwebend,Flotante,Mobile,Flytande,Zwevend,Плавающий
+Opacity,Opacité,Deckkraft,Opacidad,Opacità,Opacitet,Dekking,Непрозрачность
+Low,Faible,Niedrig,Baja,Bassa,Låg,Laag,Низкая
+Medium,Moyenne,Mittel,Media,Media,Medel,Gemiddeld,Средняя
+High,Élevée,Hoch,Alta,Alta,Hög,Hoog,Высокая
+Size,Taille,Größe,Tamaño,Dimensione,Storlek,Grootte,Размер
+Small,Petite,Klein,Pequeño,Piccola,Liten,Klein,Маленький
+Medium,Moyenne,Mittel,Mediano,Media,Medel,Gemiddeld,Средний
+Large,Grande,Groß,Grande,Grande,Stor,Groot,Большой

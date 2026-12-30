@@ -63,6 +63,7 @@ Boolean				gGameOver 				= false;
 Boolean				gLevelCompleted 		= false;
 float				gLevelCompletedCoolDownTimer = 0;
 Boolean				gSkipLevelIntro			= false;
+Boolean				gIsInGame				= false;		// flying a level (drives the touch controls' context)
 
 short				gLevelNum;
 short				gVSMode = VS_MODE_NONE;						// nano vs. nano mode
@@ -119,6 +120,9 @@ void ToolBoxInit(void)
 	InitDefaultPrefs();
 	LoadPrefs();
 
+	if (gCommandLine.vsyncOverride != -2)
+		gGamePrefs.vsync = gCommandLine.vsyncOverride;
+
 	SetFullscreenMode(true);
 
 
@@ -163,6 +167,11 @@ void InitDefaultPrefs(void)
 	gGamePrefs.sfxVolumePercent		= 70;
 
 	gGamePrefs.rumbleIntensity		= 100;
+
+	gGamePrefs.touchOverlayMode		= kTouchOverlayMode_Auto;
+	gGamePrefs.touchStickLayout		= kTouchStick_Fixed;
+	gGamePrefs.touchOpacity			= kTouchOpacity_Medium;
+	gGamePrefs.touchScale			= TouchControls_GetDefaultScale();
 
 	_Static_assert(sizeof(gGamePrefs.bindings) == sizeof(kDefaultInputBindings), "input binding size mismatch: prefs vs defaults");
 	SDL_memcpy(&gGamePrefs.bindings, &kDefaultInputBindings, sizeof(kDefaultInputBindings));
@@ -546,6 +555,9 @@ float	fps;
 
 
 	GrabMouse(true);
+	gIsInGame = true;
+
+	int smokeFrames = 0;
 
 
 		/******************/
@@ -558,6 +570,10 @@ float	fps;
 
 		DoSDLMaintenance();
 
+		// Smoke tests count every rendered frame, paused ones included
+		bool smokeLastFrame = gCommandLine.smokeTestFrames && smokeFrames + 1 >= gCommandLine.smokeTestFrames;
+		if (smokeLastFrame && gCommandLine.smokeScreenshotPath[0])
+			OGL_RequestScreenshot(gCommandLine.smokeScreenshotPath);	// capture the smoke test's last frame
 
 		if (gGamePaused)
 		{
@@ -565,18 +581,32 @@ float	fps;
 			CalcFramesPerSecond();
 			DoPlayerTerrainUpdate();
 			OGL_DrawScene(DrawLevelCallback);
-			continue;
+		}
+		else
+		{
+			for (int i = 0; i < gNumPlayers; i++)
+				UpdatePlayerSteering(i);
+
+					/* MOVE OBJECTS & UPDATE TERRAIN & DRAW */
+
+			MoveEverything();
+			DoPlayerTerrainUpdate();
+
+			OGL_DrawScene(DrawLevelCallback);
 		}
 
+		if (gCommandLine.smokeTestFrames && ++smokeFrames >= gCommandLine.smokeTestFrames)
+		{
+			FFPFrameStats stats;
+			FFP_GetFrameStats(&stats);
+			SDL_Log("Smoke test passed: rendered %d frames of level %d%s (last frame: %u draws, %u from GPU cache, %u bytes streamed, %u programs)",
+					smokeFrames, gLevelNum + 1, gGamePaused ? ", paused" : "",
+					stats.drawCalls, stats.cachedDraws, stats.streamedBytes, stats.programsCompiled);
+			CleanQuit();
+		}
 
-		for (int i = 0; i < gNumPlayers; i++)
-			UpdatePlayerSteering(i);
-
-				/* MOVE OBJECTS & UPDATE TERRAIN & DRAW */
-
-		MoveEverything();
-		DoPlayerTerrainUpdate();
-		OGL_DrawScene(DrawLevelCallback);
+		if (gGamePaused)
+			continue;
 
 
 			/*************************/
@@ -626,7 +656,11 @@ float	fps;
 			/* SEE IF PAUSED */
 			/*****************/
 
-		if (IsNeedDown(kNeed_UIPause, ANY_PLAYER))					// do regular pause mode
+		// Always consume a background request, even when Pause is also down this
+		// frame: left pending, it would pause the game again right after resuming
+		bool backgroundPause = ConsumePendingBackgroundPause();
+		if (IsNeedDown(kNeed_UIPause, ANY_PLAYER)					// do regular pause mode
+			|| backgroundPause)										// ...or the app was sent to the background
 		{
 			DoPaused();
 		}
@@ -681,6 +715,7 @@ float	fps;
 	}
 
 	GrabMouse(false);
+	gIsInGame = false;
 
 	if (gGammaFadeFrac > 0)											// only fade out if we haven't called MakeFadeEvent(kFadeFlags_Out) already
 	{
@@ -972,6 +1007,9 @@ void LoadGlobalAssets(void)
 	LoadSpriteGroupFromSeries(SPRITE_GROUP_SPHEREMAPS,	SPHEREMAP_SObjType_COUNT,	"spheremap");
 	LoadSpriteGroupFromSeries(SPRITE_GROUP_PARTICLES,	PARTICLE_SObjType_COUNT,	"particle");
 	BlendAllSpritesInGroup(SPRITE_GROUP_PARTICLES);
+#if !defined(__TVOS__)
+	LoadSpriteGroupFromSeries(SPRITE_GROUP_TOUCH,		TOUCH_SObjType_COUNT,		"touch");
+#endif
 }
 
 void DisposeGlobalAssets(void)
@@ -1010,7 +1048,8 @@ unsigned long	someLong;
 	SDL_HideCursor();
 #endif
 
-	DoWarmUpScreen();
+	if (!gCommandLine.bootToLevel)
+		DoWarmUpScreen();
 
 
 
@@ -1031,7 +1070,7 @@ unsigned long	someLong;
 	InitObjectManager();
 
 	GetDateTime ((unsigned long *)(&someLong));		// init random seed
-	SetMyRandomSeed((uint32_t) someLong);
+	SetMyRandomSeed(gCommandLine.smokeTestFrames ? 0 : (uint32_t) someLong);	// smoke tests are reproducible
 
 
 			/* PRELOAD SPRITES FOR ENTIRE GAME */
@@ -1042,10 +1081,28 @@ unsigned long	someLong;
 #if !SKIPFLUFF
 		/* SHOW TITLES */
 
-	DoLegalScreen();
+	if (!gCommandLine.bootToLevel)
+	{
+		DoLegalScreen();
 
-	DoIntroStoryScreen();
+		DoIntroStoryScreen();
+	}
 #endif
+
+		/* BOOT STRAIGHT INTO A LEVEL (COMMAND LINE / SMOKE TESTS) */
+
+	if (gCommandLine.bootToLevel)
+	{
+		gVSMode = VS_MODE_NONE;
+		gNumPlayers = 1;
+		gLevelNum = gCommandLine.bootToLevel - 1;
+		gSkipLevelIntro = true;
+		gPlayingFromSavedGame = false;
+		gPlayNow = true;					// as when starting from the main menu (screens such as the
+											// 3D glasses calibration check it to tell they're in a game)
+		PlayGame_Adventure();
+		CleanQuit();
+	}
 
 
 		/*************/

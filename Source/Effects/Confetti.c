@@ -122,7 +122,7 @@ short NewConfettiGroup(NewConfettiGroupDefType *def)
 {
 short					p,i,j,k;
 OGLTextureCoord			*uv;
-MOVertexArrayData 		vertexArrayData;
+MOVertexArrayData 		vertexArrayData = {0};
 MOTriangleIndecies		*t;
 
 

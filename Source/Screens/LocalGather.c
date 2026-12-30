@@ -219,7 +219,8 @@ static int DoLocalGatherControls(void)
 	if (gNumControllersMissing == 0)
 		return 1;
 
-	if (IsNeedDown(kNeed_UIBack, ANY_PLAYER))
+	if (IsNeedDown(kNeed_UIBack, ANY_PLAYER)
+		|| (IsTouchControlsVisible() && IsClickDown(SDL_BUTTON_LEFT)))		// touchscreen: tap to go back
 	{
 		return -1;
 	}

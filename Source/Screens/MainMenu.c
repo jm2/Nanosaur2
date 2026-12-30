@@ -336,7 +336,7 @@ static void ProcessMenuOutcome(int outcome)
 			gPlayNow = true;
 			gPlayingFromSavedGame = false;
 			gLevelNum = LEVEL_NUM_ADVENTURE3;
-			SDL_GL_SetSwapInterval(0);						// no vsync for time demo
+			OGL_SetSwapInterval(0);						// no vsync for time demo
 			break;
 
 		case	'adve':										// SINGLE-PLAYER ADVENTURE CAMPAIGN
@@ -445,7 +445,7 @@ static void MoveMouseCursorObject(ObjNode *theNode)
 	UpdateObjectTransforms(theNode);
 
 	//Boolean visible = !gUserPrefersGamepad;
-	Boolean visible = !gUserPrefersGamepad && IsMenuMouseControlled();
+	Boolean visible = !gUserPrefersGamepad && IsMenuMouseControlled() && !IsTouchControlsVisible();	// no cursor under a finger
 
 	if (visible)
 	{

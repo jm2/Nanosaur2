@@ -1,7 +1,10 @@
 # Nanosaur 2 Changelog
 
-## v2.1.1 (NOT RELEASED YET)
+## v2.2.0 (NOT RELEASED YET)
 
+- Android, iOS and tvOS ports
+- On-screen touch controls for phones, tablets and desktop touchscreens (Settings > Controls > Touch Controls)
+- New renderer that runs on OpenGL 3.3 core, OpenGL ES 3.0 and ANGLE (Metal) on iOS
 - Ported to SDL 3
 - Fix skeletal animation hiccups (especially noticeable on pteranodon wings at high framerates)
 - Russian localization (thanks, @rellikmil)

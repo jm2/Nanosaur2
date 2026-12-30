@@ -13,14 +13,13 @@
 #include "game.h"
 #include "stb_image.h"
 
+#if defined(N2_IOS_ANGLE)
+#include "ogl_context_ios_angle.h"
+#endif
+
 /****************************/
 /*    PROTOTYPES            */
 /****************************/
-
-static PFNGLACTIVETEXTUREPROC gGlActiveTextureProc;
-static PFNGLCLIENTACTIVETEXTUREARBPROC gGlClientActiveTextureProc;
-#define glActiveTexture gGlActiveTextureProc
-#define glClientActiveTexture gGlClientActiveTextureProc
 
 static void OGL_CreateDrawContext(void);
 static void OGL_DisposeDrawContext(void);
@@ -38,6 +37,7 @@ static void	ConvertTextureToGrey(void *imageMemory, short width, short height, G
 static void	ConvertTextureToColorAnaglyph(void *imageMemory, short width, short height, GLint srcFormat, GLint dataType);
 
 static void DrawBlueLine(GLint window_width, GLint window_height);
+static void CaptureScreenshot(void);
 static void ClearAllBuffersToBlack(void);
 
 /****************************/
@@ -73,6 +73,9 @@ Byte					gAnaglyphPass;
 Byte					gAnaglyphGreyTable[255];
 
 SDL_GLContext			gAGLContext = nil;
+static bool				gGLContextReady = false;
+static char				gScreenshotPath[512] = "";
+static SDL_AtomicInt	gAppInBackground;
 
 
 OGLMatrix4x4	gViewToFrustumMatrix,gWorldToViewMatrix,gWorldToFrustumMatrix, gLocalToViewMatrix, gLocalToFrustumMatrix;
@@ -338,27 +341,52 @@ static void OGL_CreateDrawContext(void)
 {
 GLint			maxTexSize;
 
-	GAME_ASSERT_MESSAGE(!gAGLContext, "GL context already exists");
+	GAME_ASSERT_MESSAGE(!gGLContextReady, "GL context already exists");
 	GAME_ASSERT_MESSAGE(gSDLWindow, "Window must be created before the DC!");
 
+#if defined(N2_IOS_ANGLE)
+			/* CREATE ANGLE (METAL) EGL CONTEXT */
+
+	int aaLevel = gCurrentAntialiasingLevel;
+	if (!OGL_Context_ANGLE_Create(gSDLWindow, &aaLevel))
+		DoFatalAlert("Couldn't create an OpenGL ES 3.0 context (ANGLE/Metal).");
+	gCurrentAntialiasingLevel = aaLevel;
+#else
 			/* CREATE AGL CONTEXT & ATTACH TO WINDOW */
 
 	gAGLContext = SDL_GL_CreateContext(gSDLWindow);
 
 	if (!gAGLContext)
-		DoFatalAlert(SDL_GetError());
-
-	GAME_ASSERT(glGetError() == GL_NO_ERROR);
-
+		DoFatalAlert(
+#if N2_GLES3
+			"Couldn't create an OpenGL ES 3.0 context:\n%s",
+#else
+			"Couldn't create an OpenGL 3.3 Core context. Please update your graphics drivers.\n%s",
+#endif
+			SDL_GetError());
 
 			/* ACTIVATE CONTEXT */
 
 	bool didMakeCurrent = SDL_GL_MakeCurrent(gSDLWindow, gAGLContext);
 	GAME_ASSERT_MESSAGE(didMakeCurrent, SDL_GetError());
+#endif
+
+	gGLContextReady = true;
+	SDL_SetAtomicInt(&gAppInBackground, 0);
+
+			/* LOAD GL ENTRY POINTS & START FIXED-FUNCTION EMULATION */
+
+	if (!OGL_LoadFunctions())
+		DoFatalAlert("Your graphics driver is missing required OpenGL 3.3 functions. Please update your drivers.");
+
+	GAME_ASSERT(glGetError() == GL_NO_ERROR);
+
+	if (!FFP_Init())
+		DoFatalAlert("Couldn't initialize the renderer.");
 
 			/* ENABLE VSYNC */
 
-	SDL_GL_SetSwapInterval(gGamePrefs.vsync);
+	OGL_SetSwapInterval(gGamePrefs.vsync);
 
 
 #if VERTEXARRAYRANGES
@@ -381,15 +409,6 @@ GLint			maxTexSize;
 	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexSize);
 	if (maxTexSize < 2048)
 		DoFatalAlert("Your video card cannot do 2048x2048 textures, so it is below the game's minimum system requirements.");
-
-			/* GET GL PROCEDURES */
-			// Necessary on Windows
-
-	gGlActiveTextureProc = (PFNGLACTIVETEXTUREPROC) SDL_GL_GetProcAddress("glActiveTexture");
-	GAME_ASSERT(gGlActiveTextureProc);
-
-	gGlClientActiveTextureProc = (PFNGLCLIENTACTIVETEXTUREARBPROC) SDL_GL_GetProcAddress("glClientActiveTexture");
-	GAME_ASSERT(gGlClientActiveTextureProc);
 }
 
 /**************** OGL: NUKE DRAW CONTEXT *********************/
@@ -400,14 +419,160 @@ GLint			maxTexSize;
 
 static void OGL_DisposeDrawContext(void)
 {
-	if (!gAGLContext)
+	if (!gGLContextReady)
 	{
 		return;
 	}
 
+	FFP_Shutdown();
+
+#if defined(N2_IOS_ANGLE)
+	OGL_Context_ANGLE_Destroy();
+#else
 	SDL_GL_MakeCurrent(gSDLWindow, NULL);		// make context not current
 	SDL_GL_DestroyContext(gAGLContext);			// nuke context
 	gAGLContext = nil;
+#endif
+
+	gGLContextReady = false;
+}
+
+/**************** OGL: CONTEXT QUERIES & PRESENTATION *********************/
+
+bool OGL_IsContextReady(void)
+{
+	return gGLContextReady;
+}
+
+bool OGL_MakeContextCurrent(void)
+{
+	if (!gGLContextReady)
+		return false;
+#if defined(N2_IOS_ANGLE)
+	return OGL_Context_ANGLE_MakeCurrent();
+#else
+	return SDL_GL_MakeCurrent(gSDLWindow, gAGLContext);
+#endif
+}
+
+void OGL_SwapWindow(void)
+{
+	if (!gGLContextReady || OGL_IsAppInBackground())
+		return;
+#if defined(N2_IOS_ANGLE)
+	OGL_Context_ANGLE_SwapWindow();
+#else
+	SDL_GL_SwapWindow(gSDLWindow);
+#endif
+}
+
+static int gSwapInterval = 1;			// what OGL_SetSwapInterval last applied
+
+void OGL_SetSwapInterval(int interval)
+{
+#if defined(N2_IOS_ANGLE)
+	OGL_Context_ANGLE_SetSwapInterval(interval);
+#elif defined(__ANDROID__) || defined(__IOS__) || defined(__TVOS__)
+	// Mobile displays are always vsynced; tearing isn't an option there.
+	interval = 1;
+	SDL_GL_SetSwapInterval(1);
+#else
+	if (!SDL_GL_SetSwapInterval(interval) && interval < 0)
+	{
+		SDL_GL_SetSwapInterval(1);		// adaptive vsync unsupported: fall back to regular vsync
+		interval = 1;
+	}
+#endif
+	gSwapInterval = interval;
+}
+
+// Works on every backend (on iOS, SDL has no GL context to ask: ANGLE owns it)
+int OGL_GetSwapInterval(void)
+{
+	return gSwapInterval;
+}
+
+/**************** OGL: SCREENSHOTS *********************/
+//
+// Captures the back buffer of the next drawn frame to a BMP file (smoke tests).
+//
+
+void OGL_RequestScreenshot(const char* path)
+{
+	SDL_strlcpy(gScreenshotPath, path ? path : "", sizeof(gScreenshotPath));
+}
+
+static void CaptureScreenshot(void)
+{
+	int w = gGameWindowWidth;
+	int h = gGameWindowHeight;
+
+	if (w <= 0 || h <= 0)
+		goto done;
+
+	uint8_t* pixels = (uint8_t*) SDL_malloc((size_t) w * (size_t) h * 4);
+	if (!pixels)
+		goto done;
+
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+	SDL_Surface* surface = SDL_CreateSurface(w, h, SDL_PIXELFORMAT_RGBA32);
+	if (surface)
+	{
+		for (int y = 0; y < h; y++)		// GL rows are bottom-up
+		{
+			uint8_t* dst = (uint8_t*) surface->pixels + (size_t) y * (size_t) surface->pitch;
+			const uint8_t* src = pixels + (size_t)(h - 1 - y) * (size_t) w * 4;
+			for (int x = 0; x < w; x++)
+			{
+				dst[x*4+0] = src[x*4+0];
+				dst[x*4+1] = src[x*4+1];
+				dst[x*4+2] = src[x*4+2];
+				dst[x*4+3] = 255;
+			}
+		}
+
+		if (SDL_SaveBMP(surface, gScreenshotPath))
+			SDL_Log("Saved screenshot: %s (%dx%d)", gScreenshotPath, w, h);
+		else
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "Couldn't save screenshot %s: %s", gScreenshotPath, SDL_GetError());
+
+		SDL_DestroySurface(surface);
+	}
+
+	SDL_free(pixels);
+
+done:
+	gScreenshotPath[0] = '\0';
+}
+
+/**************** OGL: APP LIFECYCLE *********************/
+//
+// Mobile OSes forbid GPU work while the app is in the background (iOS kills
+// apps that submit GL commands from the background). These are called from
+// an SDL event watch, i.e. possibly from the OS's lifecycle callback thread.
+//
+
+void OGL_OnAppWillEnterBackground(void)
+{
+	SDL_SetAtomicInt(&gAppInBackground, 1);
+#if defined(N2_IOS_ANGLE)
+	OGL_Context_ANGLE_WillEnterBackground();
+#endif
+}
+
+void OGL_OnAppDidEnterForeground(void)
+{
+#if defined(N2_IOS_ANGLE)
+	OGL_Context_ANGLE_DidEnterForeground();
+#endif
+	SDL_SetAtomicInt(&gAppInBackground, 0);
+}
+
+bool OGL_IsAppInBackground(void)
+{
+	return SDL_GetAtomicInt(&gAppInBackground) != 0;
 }
 
 /**************** OGL: INIT DRAW CONTEXT *********************/
@@ -559,6 +724,11 @@ OGLStyleDefType *styleDefPtr = &setupDefPtr->styles;
 
 static void ClearAllBuffersToBlack(void)
 {
+	// No GPU work while the app is backgrounded (mobile): a screen being torn down
+	// mid-fade can get here after the app has gone to the background
+	if (OGL_IsAppInBackground())
+		return;
+
 	glClearColor(0,0,0,1);
 	if (IsStereoShutter())
 	{
@@ -566,20 +736,20 @@ static void ClearAllBuffersToBlack(void)
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 		glDrawBuffer(GL_BACK_RIGHT);
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-		SDL_GL_SwapWindow(gSDLWindow);
+		OGL_SwapWindow();
 		glDrawBuffer(GL_BACK_LEFT);
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 		glDrawBuffer(GL_BACK_RIGHT);
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-		SDL_GL_SwapWindow(gSDLWindow);
+		OGL_SwapWindow();
 		OGL_CheckError();
 	}
 	else
 	{
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);		// clear buffer
-		SDL_GL_SwapWindow(gSDLWindow);
+		OGL_SwapWindow();
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);		// clear buffer
-		SDL_GL_SwapWindow(gSDLWindow);
+		OGL_SwapWindow();
 
 		OGL_CheckError();
 	}
@@ -662,7 +832,34 @@ GLfloat	ambient[4];
 
 void OGL_DrawScene(void (*drawRoutine)(void))
 {
+			/* NO GPU WORK WHILE THE APP IS BACKGROUNDED (MOBILE) */
+
+	if (OGL_IsAppInBackground())
+	{
+		SDL_Delay(16);
+		return;
+	}
+
+#if defined(N2_IOS_ANGLE)
+	bool didMakeCurrent = OGL_MakeContextCurrent();
+	GAME_ASSERT_MESSAGE(didMakeCurrent, "Failed to make ANGLE EGL context current");
+#endif
+
 	SDL_GetWindowSizeInPixels(gSDLWindow, &gGameWindowWidth, &gGameWindowHeight);
+
+	FFP_BeginFrame();
+
+			/* SMOKE TEST OF THE BOOT FLOW (LEGAL/INTRO/MENUS): COUNT EVERY SCREEN'S FRAMES */
+
+	bool smokeTestLastFrame = false;
+	if (gCommandLine.smokeTestFrames && !gCommandLine.bootToLevel)
+	{
+		static int smokeFramesDrawn = 0;
+		smokeFramesDrawn++;
+		smokeTestLastFrame = smokeFramesDrawn >= gCommandLine.smokeTestFrames;
+		if (smokeTestLastFrame && gCommandLine.smokeScreenshotPath[0])
+			OGL_RequestScreenshot(gCommandLine.smokeScreenshotPath);
+	}
 
 
 #if 0
@@ -734,7 +931,19 @@ do_shutter:
 		if (IsStereoAnaglyphColor())
 			glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);		// make sure clearing Red/Green/Blue channels
 		else if (IsStereoAnaglyphMono())
+		{
+			// The mono scene never writes green, but the touch controls (drawn in full color
+			// over both eyes) do: clear green to 0, not to the grey clear color, or it would
+			// pile up, and linger once the controls hide.
+			GLfloat clearColor[4];
+			glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor);
+			glColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
+			glClearColor(0, 0, 0, 0);
+			glClear(GL_COLOR_BUFFER_BIT);
+			glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+
 			glColorMask(GL_TRUE, GL_FALSE, GL_TRUE, GL_TRUE);		// make sure clearing Red/Blue channels
+		}
 
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 	}
@@ -818,6 +1027,17 @@ do_anaglyph:
 				goto do_shutter;
 		}
 	}
+
+
+			/********************************/
+			/* ON-SCREEN TOUCH CONTROLS     */
+			/********************************/
+
+	// The controls aren't part of the 3D scene: in anaglyph mode, draw them once,
+	// in full color, over both eyes' passes (which leave a one-eye color mask)
+	if (IsStereoAnaglyph())
+		glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	DrawTouchControls();
 
 
 
@@ -940,7 +1160,16 @@ do_anaglyph:
 
            /* SWAP THE BUFFS */
 
-	SDL_GL_SwapWindow(gSDLWindow);							// end render loop
+	if (gScreenshotPath[0])
+		CaptureScreenshot();
+
+	OGL_SwapWindow();										// end render loop
+
+	if (smokeTestLastFrame)
+	{
+		SDL_Log("Smoke test passed: rendered %d frames of the boot flow", gCommandLine.smokeTestFrames);
+		CleanQuit();
+	}
 
 	if (!gGamePaused)										// freeze frame count if paused (otherwise double-buffered skeletons will flicker)
 	{

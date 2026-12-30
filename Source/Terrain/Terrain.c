@@ -419,6 +419,9 @@ int	u,v,i,j;
 		meshPtr->colorsFloat	= colorPtr;
 		meshPtr->triangles 		= triPtr;
 
+		meshPtr->gpuStatic		= true;							// cached on the GPU until the supertile is rebuilt
+		meshPtr->gpuVersion		= 0;
+
 
 				/* SET UV & COLOR VALUES */
 
@@ -465,7 +468,11 @@ void DisposeSuperTileMemoryList(void)
 			/* NUKE ALL MASTER ARRAYS WHICH WILL FREE UP ALL SUPERTILE MEMORY */
 
 	if (gSuperTileMeshData)
+	{
+		for (int i = 0; i < MAX_SUPERTILES; i++)			// drop GPU copies before their keys can be reused
+			FFP_ReleaseStaticArrays(&gSuperTileMeshData[i]);
 		SafeDisposePtr((Ptr)gSuperTileMeshData);
+	}
 	gSuperTileMeshData = nil;
 
 	if (gSuperTileTriangles)
@@ -847,6 +854,7 @@ OGLVector3D			*vertexNormals;
 			/* WE'VE MODIFIED DATA IN THE VERTEX ARRAY RANGE, SO FORCE AN UPDATE */
 
 	OGL_SetVertexArrayRangeDirty(VERTEX_ARRAY_RANGE_TYPE_TERRAIN);
+	meshData->gpuVersion++;								// re-upload this supertile's cached GPU copy
 
 	return(superTileNum);
 }

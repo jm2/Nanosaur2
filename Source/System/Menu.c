@@ -308,6 +308,13 @@ float GetMenuIdleTime(void)
 	return gNav->idleTime;
 }
 
+bool IsMenuBackAvailable(void)
+{
+	return gNav != NULL
+		&& gNav->style.isInteractive
+		&& (gNav->historyPos != 0 || gNav->style.canBackOutOfRootMenu);
+}
+
 bool IsMenuMouseControlled(void)
 {
 	return gNav? gNav->mouseState != kMouseOff: false;
@@ -1067,9 +1074,10 @@ static void NavigateMenuMouseHover(void)
 
 	static OGLPoint2D cursor = { -1, -1 };
 
-	if (cursor.x == gCursorCoord.x && cursor.y == gCursorCoord.y)
+	if (cursor.x == gCursorCoord.x && cursor.y == gCursorCoord.y
+		&& !IsClickDown(SDL_BUTTON_LEFT))
 	{
-		// Mouse didn't move from last time
+		// Mouse didn't move from last time (a click re-checks, e.g. a second tap on the same spot)
 		return;
 	}
 
