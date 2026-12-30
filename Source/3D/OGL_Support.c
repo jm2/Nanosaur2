@@ -931,7 +931,19 @@ do_shutter:
 		if (IsStereoAnaglyphColor())
 			glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);		// make sure clearing Red/Green/Blue channels
 		else if (IsStereoAnaglyphMono())
+		{
+			// The mono scene never writes green, but the touch controls (drawn in full color
+			// over both eyes) do: clear green to 0, not to the grey clear color, or it would
+			// pile up, and linger once the controls hide.
+			GLfloat clearColor[4];
+			glGetFloatv(GL_COLOR_CLEAR_VALUE, clearColor);
+			glColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
+			glClearColor(0, 0, 0, 0);
+			glClear(GL_COLOR_BUFFER_BIT);
+			glClearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+
 			glColorMask(GL_TRUE, GL_FALSE, GL_TRUE, GL_TRUE);		// make sure clearing Red/Blue channels
+		}
 
 		glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
 	}
