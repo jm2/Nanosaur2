@@ -19,8 +19,9 @@ class HIDDeviceUSB implements HIDDevice {
     protected UsbEndpoint mInputEndpoint;
     protected UsbEndpoint mOutputEndpoint;
     protected InputThread mInputThread;
-    protected boolean mRunning;
-    protected boolean mFrozen;
+    // Local patch: volatile, as the input thread reads what close() and setFrozen() write
+    protected volatile boolean mRunning;
+    protected volatile boolean mFrozen;
     protected boolean mClaimed;
 
     public HIDDeviceUSB(HIDDeviceManager manager, UsbDevice usbDevice, int interface_index) {

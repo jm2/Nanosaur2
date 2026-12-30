@@ -136,11 +136,14 @@ public class HIDDeviceManager {
         return mContext;
     }
 
-    int getDeviceIDForIdentifier(String identifier) {
+    synchronized int getDeviceIDForIdentifier(String identifier) {
         SharedPreferences.Editor spedit = mSharedPreferences.edit();
 
-        int result = mSharedPreferences.getInt(identifier, 0);
-        if (result == 0) {
+        // Local patch: the first ID handed out is 0, so 0 can't mean "none saved"
+        int result;
+        if (mSharedPreferences.contains(identifier)) {
+            result = mSharedPreferences.getInt(identifier, 0);
+        } else {
             result = mNextDeviceId++;
             spedit.putInt("next_device_id", mNextDeviceId);
         }
@@ -349,15 +352,22 @@ public class HIDDeviceManager {
         if (usbDevice == null) {
             return;
         }
-        List<Integer> devices = new ArrayList<Integer>();
-        for (HIDDevice device : mDevicesById.values()) {
-            if (usbDevice.equals(device.getDevice())) {
-                devices.add(device.getId());
+        // Local patch: Bluetooth adds devices to the map from the SDL thread, so take them out
+        // under the lock its writers hold. Shut them down after releasing it: native code
+        // calls back into this lock while holding its own (hid_close).
+        List<HIDDevice> devices = new ArrayList<HIDDevice>();
+        synchronized (this) {
+            for (HIDDevice device : mDevicesById.values()) {
+                if (usbDevice.equals(device.getDevice())) {
+                    devices.add(device);
+                }
+            }
+            for (HIDDevice device : devices) {
+                mDevicesById.remove(device.getId());
             }
         }
-        for (int id : devices) {
-            HIDDevice device = mDevicesById.get(id);
-            mDevicesById.remove(id);
+        for (HIDDevice device : devices) {
+            int id = device.getId();
             device.shutdown();
             HIDDeviceDisconnected(id);
         }
@@ -369,14 +379,22 @@ public class HIDDeviceManager {
             return;
         }
         permission_granted = permission_granted && mUsbManager.hasPermission(usbDevice);
-        for (HIDDevice device : mDevicesById.values()) {
-            if (usbDevice.equals(device.getDevice())) {
-                boolean opened = false;
-                if (permission_granted) {
-                    opened = device.open();
+        // Local patch: find the devices under the lock the map's writers hold (Bluetooth adds
+        // devices from the SDL thread), then open them after releasing it, as above.
+        List<HIDDevice> devices = new ArrayList<HIDDevice>();
+        synchronized (this) {
+            for (HIDDevice device : mDevicesById.values()) {
+                if (usbDevice.equals(device.getDevice())) {
+                    devices.add(device);
                 }
-                HIDDeviceOpenResult(device.getId(), opened);
             }
+        }
+        for (HIDDevice device : devices) {
+            boolean opened = false;
+            if (permission_granted) {
+                opened = device.open();
+            }
+            HIDDeviceOpenResult(device.getId(), opened);
         }
     }
 

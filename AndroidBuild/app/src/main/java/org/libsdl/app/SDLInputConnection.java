@@ -69,13 +69,42 @@ class SDLInputConnection extends BaseInputConnection
         // and https://bugzilla.libsdl.org/show_bug.cgi?id=2265
         if (beforeLength > 0 && afterLength == 0) {
             // backspace(s)
-            while (beforeLength-- > 0) {
+            // Local patch: also delete the text from the editable buffer, so the IME doesn't
+            // read back text that's gone, and take that as the new baseline so updateText()
+            // doesn't send a second backspace for it. Text from before this connection
+            // isn't in the buffer: it still gets one backspace per character, as before.
+            int backspaces = beforeLength;
+            final Editable content = getEditable();
+            if (content != null) {
+                // Measure what the deletion removed: it starts before any composing text,
+                // not necessarily at the cursor
+                String before = content.toString();
+                if (super.deleteSurroundingText(beforeLength, 0)) {
+                    String after = content.toString();
+                    int removedUnits = before.length() - after.length();
+                    int removedChars = before.codePointCount(0, before.length()) - after.codePointCount(0, after.length());
+                    backspaces = removedChars + Math.max(beforeLength - removedUnits, 0);
+                    mCommittedText = after;
+                }
+            }
+            while (backspaces-- > 0) {
                 nativeGenerateScancodeForUnichar('\b');
             }
             return true;
        }
 
         if (!super.deleteSurroundingText(beforeLength, afterLength)) {
+            return false;
+        }
+        updateText();
+        return true;
+    }
+
+    // Local patch: BaseInputConnection edits the buffer directly here (it doesn't go
+    // through deleteSurroundingText), so pass the change on to the game.
+    @Override
+    public boolean deleteSurroundingTextInCodePoints(int beforeLength, int afterLength) {
+        if (!super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)) {
             return false;
         }
         updateText();

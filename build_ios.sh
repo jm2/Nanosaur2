@@ -119,9 +119,10 @@ cmake -G Xcode \
 # Step 2: Build. CI sets CODE_SIGNING_ALLOWED=NO so a hosted runner with no Apple certs
 # can still produce an (unsigned) device build.
 echo "=== Building with Xcode ==="
-BUILD_EXTRA=()
+# Keep compiling after an error, so one build reports all of them (CI's macOS runners are scarce).
+BUILD_EXTRA=(-- -IDEBuildingContinueBuildingAfterErrors=YES)
 if [ "${CODE_SIGNING_ALLOWED:-YES}" == "NO" ]; then
-    BUILD_EXTRA=(-- CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="")
+    BUILD_EXTRA+=(CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" CODE_SIGN_ENTITLEMENTS="")
 fi
 cmake --build "$BUILD_DIR" --config Release "${BUILD_EXTRA[@]}"
 

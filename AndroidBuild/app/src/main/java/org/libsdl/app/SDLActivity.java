@@ -1572,6 +1572,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     /** Result of current messagebox. Also used for blocking the calling thread. */
     protected final int[] messageboxSelection = new int[1];
 
+    /** Local patch: set once the current messagebox is dismissed. Guarded by messageboxSelection. */
+    protected boolean messageboxDismissed;
+
     /**
      * This method is called by SDL using JNI.
      * Shows the messagebox from UI thread and block calling thread.
@@ -1591,7 +1594,10 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             final String[] buttonTexts,
             final int[] colors) {
 
-        messageboxSelection[0] = -1;
+        synchronized (messageboxSelection) {
+            messageboxSelection[0] = -1;
+            messageboxDismissed = false;
+        }
 
         // sanity checks
 
@@ -1621,18 +1627,22 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
 
         // block the calling thread
 
+        // Local patch: wait for the dismissal itself, not just a notify(): the player can
+        // dismiss the box before this thread gets here, and wait() can wake spuriously.
         synchronized (messageboxSelection) {
             try {
-                messageboxSelection.wait();
+                while (!messageboxDismissed) {
+                    messageboxSelection.wait();
+                }
             } catch (InterruptedException ex) {
                 ex.printStackTrace();
                 return -1;
             }
+
+            // return selected value
+
+            return messageboxSelection[0];
         }
-
-        // return selected value
-
-        return messageboxSelection[0];
     }
 
     protected void messageboxCreateAndShow(Bundle args) {
@@ -1671,7 +1681,8 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             @Override
             public void onDismiss(DialogInterface unused) {
                 synchronized (messageboxSelection) {
-                    messageboxSelection.notify();
+                    messageboxDismissed = true;
+                    messageboxSelection.notifyAll();
                 }
             }
         });
@@ -1702,7 +1713,9 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
             button.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    messageboxSelection[0] = id;
+                    synchronized (messageboxSelection) {
+                        messageboxSelection[0] = id;
+                    }
                     dialog.dismiss();
                 }
             });
