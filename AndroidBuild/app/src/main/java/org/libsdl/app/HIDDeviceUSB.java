@@ -171,7 +171,8 @@ class HIDDeviceUSB implements HIDDevice {
             int offset = 0;
             int length = report.length;
             boolean skipped_report_id = false;
-            byte report_number = report[0];
+            // Local patch: unsigned, or IDs from 0x80 sign-extend into the report type below
+            int report_number = report[0] & 0xff;
 
             if (report_number == 0x0) {
                 ++offset;
@@ -216,7 +217,8 @@ class HIDDeviceUSB implements HIDDevice {
         int offset = 0;
         int length = report.length;
         boolean skipped_report_id = false;
-        byte report_number = report[0];
+        // Local patch: unsigned, or IDs from 0x80 sign-extend into the report type below
+        int report_number = report[0] & 0xff;
 
         if (mConnection == null) {
             Log.w(TAG, "readReport() called with no device connection");
